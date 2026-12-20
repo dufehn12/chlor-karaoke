@@ -1133,6 +1133,17 @@ function stopMic(){
   $("micTestBtn").textContent="마이크만 테스트";
   $("micTestBtn").className="";
 }
+/* 스펙트럼 크기(Goertzel): 옥타브 보정용 배음 에너지 측정 */
+function goertzelMag(buf,freq,sr){
+  var n=buf.length,w=2*Math.PI*freq/sr,cw=Math.cos(w),coeff=2*cw;
+  var s0=0,s1=0,s2=0;
+  for(var i=0;i<n;i++){
+    var win=0.5-0.5*Math.cos(2*Math.PI*i/(n-1));
+    s0=buf[i]*win+coeff*s1-s2;s2=s1;s1=s0;
+  }
+  var power=s1*s1+s2*s2-coeff*s1*s2;
+  return Math.sqrt(Math.max(0,power))/n*4;
+}
 function detectPitch(){
   if(inputMode!=="mic"){return;}
   if(!micOn||!analyser){myRms=0;return;}
@@ -1141,71 +1152,91 @@ function detectPitch(){
   for(i=0;i<micBuf.length;i++)mean+=micBuf[i];
   mean/=micBuf.length;
   var rms=0;
-  for(i=0;i<micBuf.length;i++){micBuf[i]-=mean;rms+=micBuf[i]*micBuf[i];} /* DC 오프셋 제거: 작은 소리 검출 개선 */
+  for(i=0;i<micBuf.length;i++){micBuf[i]-=mean;rms+=micBuf[i]*micBuf[i];} /* DC 오프셋 제거 */
   rms=Math.sqrt(rms/micBuf.length);myRms=rms;
-  /* 자동 게인: 조용하면 서서히 키우고(최대 4배 추가), 너무 크면 줄임 */
-  if(rms>0.0015&&rms<0.035&&autoGainFactor<4){autoGainFactor=Math.min(4,autoGainFactor*1.03);applyMicGain();}
+  /* 자동 게인: 조용하면 빠르게 키우고(최대 4배 추가), 너무 크면 줄임 */
+  if(rms>0.0008&&rms<0.035&&autoGainFactor<4){autoGainFactor=Math.min(4,autoGainFactor*1.06);applyMicGain();}
   else if(rms>0.28&&autoGainFactor>0.6){autoGainFactor=Math.max(0.6,autoGainFactor*0.92);applyMicGain();}
   var nowMs=performance.now();
   if(nowMs-lastGainUiAt>700){lastGainUiAt=nowMs;
     $("micState").textContent="마이크 켜짐 · 증폭 ×"+(sensGain()*autoGainFactor).toFixed(1);}
   var sens=+$("micSens").value;
-  var gate=0.014*Math.pow(0.5,sens/60); /* 기본 130에서 약 0.003 — 속삭이는 소리도 통과 */
+  var gate=0.014*Math.pow(0.5,sens/60); /* 기본 130에서 약 0.003 */
   if(rms<gate){return;}
-  var sr=audioCtx.sampleRate,size=micBuf.length;
-  var minLag=Math.floor(sr/1000),maxLag=Math.floor(sr/65);
-  /* 정규화 자기상관(NSDF식): 구간 에너지로 나눠 신뢰도를 0~1로 만듦 */
+  var sr=audioCtx.sampleRate;
+  /* 최근 32ms만 분석: 음 전환 지연을 줄이면서 낮은 음(60Hz)까지 검출 */
+  var winLen=Math.min(micBuf.length,Math.round(sr*0.032));
+  var buf=micBuf.subarray(micBuf.length-winLen);
+  var size=buf.length;
+  var minLag=Math.floor(sr/1000),maxLag=Math.min(size-2,Math.floor(sr/60));
+  /* MPM(McLeod Pitch Method): NSDF = 2·자기상관/(왼쪽에너지+오른쪽에너지) */
   var prefix=new Float64Array(size+1);
-  for(i=0;i<size;i++)prefix[i+1]=prefix[i]+micBuf[i]*micBuf[i];
-  var norms=new Float32Array(maxLag+2),bestLag=-1,bestNorm=0;
+  for(i=0;i<size;i++)prefix[i+1]=prefix[i]+buf[i]*buf[i];
+  var nsdf=new Float32Array(maxLag+2);
   for(var lag=minLag;lag<=maxLag;lag++){
     var prod=0,n=size-lag;
-    for(i=0;i<n;i++)prod+=micBuf[i]*micBuf[i+lag];
-    var denom=Math.sqrt(prefix[n]*(prefix[size]-prefix[lag]))||1e-12;
-    var norm=prod/denom;
-    norms[lag]=norm;
-    if(norm>bestNorm){bestNorm=norm;bestLag=lag;}
+    for(i=0;i<n;i++)prod+=buf[i]*buf[i+lag];
+    var denom=prefix[n]+(prefix[size]-prefix[lag]);
+    nsdf[lag]=denom>0?2*prod/denom:0;
   }
-  if(bestLag<0)return;
-  /* 옥타브(2배 주기) 오류 억제: 최고점과 거의 같은 가장 이른 피크를 선택 */
-  var chosen=bestLag;
-  for(lag=minLag+1;lag<bestLag;lag++){
-    if(norms[lag]>=norms[lag-1]&&norms[lag]>=norms[lag+1]&&norms[lag]>=bestNorm-0.06&&norms[lag]>0.55){
-      chosen=lag;break;
-    }
+  /* 양의 구간마다 최고 피크(key maxima)를 모으고, 최고점의 85% 이상인 첫 피크 선택
+     (가장 높은 피크만 고르면 옥타브 아래로, 너무 이른 피크는 옥타브 위로 틀림) */
+  var peaks=[],highest=0;
+  lag=minLag;
+  while(lag<=maxLag){
+    if(nsdf[lag]>0){
+      var best=lag;
+      while(lag<=maxLag&&nsdf[lag]>0){if(nsdf[lag]>nsdf[best])best=lag;lag++;}
+      peaks.push(best);if(nsdf[best]>highest)highest=nsdf[best];
+    }else lag++;
   }
-  var clarity=norms[chosen];
-  var sensGate=Math.max(0.42,0.68-sens/200*0.22);
-  if(clarity<sensGate){myConfidence*=0.7;return;}
+  var clarityGate=Math.max(0.45,0.62-sens/200*0.17);
+  if(!peaks.length||highest<clarityGate){myConfidence*=0.7;return;}
+  var chosen=peaks[peaks.length-1];
+  for(i=0;i<peaks.length;i++){if(nsdf[peaks[i]]>=0.85*highest){chosen=peaks[i];break;}}
+  var clarity=nsdf[chosen];
   /* 포물선 보간 */
-  var c0=norms[chosen-1]||clarity,c1=clarity,c2=norms[chosen+1]||clarity;
-  var shift=0.5*(c0-c2)/((c0-2*c1+c2)||1e-9);
-  if(shift>1||shift<-1)shift=0;
+  var shift=0;
+  if(chosen>minLag&&chosen<maxLag){
+    var a=nsdf[chosen-1],b=nsdf[chosen],c=nsdf[chosen+1],d=a-2*b+c;
+    if(d!==0)shift=0.5*(a-c)/d;
+    if(shift>1||shift<-1)shift=0;
+  }
   var freq=sr/(chosen+shift);
+  /* 옥타브 보정 1: 후보가 실제 음의 한 옥타브 아래(반주 유입 등)인 경우 —
+     기본음(f)이 약하고 홀수 배음(3f,5f)이 짝수 배음(2f,4f)보다 약하면 한 옥타브 올림 */
+  for(var iter=0;iter<2;iter++){
+    if(freq*2>1100)break;
+    var m1=goertzelMag(buf,freq,sr),m2=goertzelMag(buf,freq*2,sr),
+        m3=goertzelMag(buf,freq*3,sr),m4=goertzelMag(buf,freq*4,sr),m5=goertzelMag(buf,freq*5,sr);
+    if(m1<0.45*m2&&(m3+m5)<0.6*(m2+m4))freq*=2;else break;
+  }
+  /* 옥타브 보정 2: 후보가 실제 음의 한 옥타브 위인 경우 —
+     f/2와 3f/2에 에너지가 있으면 한 옥타브 내림 */
+  for(iter=0;iter<2;iter++){
+    if(freq/2<60)break;
+    var mh=goertzelMag(buf,freq/2,sr),m3h=goertzelMag(buf,freq*1.5,sr),mf=goertzelMag(buf,freq,sr);
+    if(mh>0.35*mf&&m3h>0.25*mf)freq/=2;else break;
+  }
   if(freq<60||freq>1100)return;
   var midiFloat=69+12*Math.log2(freq/440);
   var nowP=performance.now();
-  /* 직전 음과 정확히 옥타브 차이면 같은 음으로 접어 튐 방지 */
-  if(stableMidi!==null&&nowP-lastVoicedAt<600){
-    while(midiFloat-stableMidi>10.5)midiFloat-=12;
-    while(stableMidi-midiFloat>10.5)midiFloat+=12;
-  }
-  /* 큰 점프는 연속 3프레임 확인 후에만 인정 (잡음 튐 억제) */
-  if(stableMidi!==null&&nowP-lastVoicedAt<500&&Math.abs(midiFloat-stableMidi)>7&&clarity<0.88){
+  /* 큰 점프는 연속 2프레임 확인 후 인정 (잡음 튐 억제, 진짜 옥타브 점프는 통과) */
+  if(stableMidi!==null&&nowP-lastVoicedAt<500&&Math.abs(midiFloat-stableMidi)>7&&clarity<0.92){
     if(pendingMidi!==null&&Math.abs(midiFloat-pendingMidi)<1.5)pendingCount++;
     else{pendingMidi=midiFloat;pendingCount=1;}
-    if(pendingCount<3){myConfidence=clarity*0.6;return;}
+    if(pendingCount<2)return;
   }
   pendingMidi=null;pendingCount=0;
-  medianBuf.push(midiFloat);if(medianBuf.length>5)medianBuf.shift();
-  var sorted=medianBuf.slice().sort(function(a,b){return a-b;});
-  var med=sorted[Math.floor(sorted.length/2)];
-  /* 안정화: 가까운 음은 부드럽게, 멀리 이동하면 빠르게 따라감 */
-  if(stableMidi===null||nowP-lastVoicedAt>600||Math.abs(med-stableMidi)>4)stableMidi=med;
-  else stableMidi=stableMidi*0.5+med*0.5;
+  /* 지연을 줄인 추적: 중앙값 필터 없이 신뢰도 높을 때 거의 그대로 따라감 */
+  if(stableMidi===null||nowP-lastVoicedAt>600||Math.abs(midiFloat-stableMidi)>3)stableMidi=midiFloat;
+  else{
+    var alpha=clarity>0.9?0.95:0.75;
+    stableMidi=stableMidi*(1-alpha)+midiFloat*alpha;
+  }
   myMidi=stableMidi;
   myHz=midiFreq(myMidi);
-  myConfidence=Math.max(0,Math.min(1,(clarity-0.35)/0.6));
+  myConfidence=Math.max(0,Math.min(1,(clarity-0.5)/0.5));
   lastVoicedAt=nowP;
 }
 function voicedNow(){
