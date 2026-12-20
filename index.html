@@ -118,6 +118,13 @@
   .card button{width:100%;min-height:56px;font-size:17px;font-weight:900;border:none;
     background:linear-gradient(135deg,var(--pink),#ff6a3d);border-radius:16px}
   .card .ghost{background:transparent;border:1px solid var(--line);margin-top:9px}
+  .card{max-height:92vh;overflow-y:auto}
+  .diagBox{text-align:left;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:14px 0;font-size:13px;line-height:1.7;color:#d8d8ee}
+  .diagBox b{color:var(--cyan)}
+  .diagBox .sugg{margin-top:8px;color:#ffd9ae}
+  .diagBtns{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-bottom:9px}
+  .diagBtns button{min-height:50px;font-size:15px}
+  #applyDiagBtn{background:transparent;border:1px solid var(--cyan);color:var(--cyan);margin-bottom:9px}
   /* --- 네온 무대 / 헤더 / 배지 / 탭 / 건반 --- */
   .appHeader{display:flex;align-items:center;gap:12px;margin:4px 0 14px}
   .appHeader .logo{flex:1;min-width:0}
@@ -292,7 +299,7 @@
     <div class="scoreBox"><div class="num" id="liveScore">0</div><div class="lab">SCORE</div></div>
   </div>
   <canvas id="roll"></canvas>
-  <div class="legend"><span><span class="sw" style="background:#2ee6be"></span>목표음 (민트)</span><span><span class="sw" style="background:#ff3d71"></span>내 음정선 (핑크)</span></div>
+  <div class="legend"><span><span class="sw" style="background:#2ee6be"></span>목표음·가사 음절 (가사 구간만)</span><span><span class="sw" style="background:#7dffcb"></span>맞으면 초록</span><span><span class="sw" style="background:#ff3d71"></span>내 음정선</span></div>
   <div id="judge"></div>
   <div class="lyrics">
     <div id="curLine"></div>
@@ -362,7 +369,7 @@
 <p class="notes">
   <b>금영 반주예요.</b> 위 검색으로 다른 노래도 추가할 수 있어요. 가사는 실제 곡 싱크 가사를 자동으로 불러와요. 목표음은 간이 채보예요. 실제 멜로디와 음·박자가 조금 다를 수 있어요. 싱크가 어긋나면 위 싱크 버튼으로 맞춰보세요.<br>
   이어폰을 끼고 부르면 반주가 마이크에 섞이지 않아 채점이 정확해져요. <b>운전 중에는 조작하지 마세요.</b><br>
-  마이크 소리는 이 기기 안에서만 분석해요. 녹음·전송·저장하지 않아요.
+  마이크 소리는 이 기기 안에서만 분석해요. 원음은 녹음·전송하지 않고, 점수·음정 검출률 같은 진단 수치만 이 기기에 저장해요.
 </p>
 
 <div class="modal" id="resultModal">
@@ -382,6 +389,12 @@
       <div class="stat"><div class="lab" style="color:var(--cyan)">GOOD</div><div class="val" id="rGood">0</div></div>
       <div class="stat"><div class="lab" style="color:var(--red)">MISS</div><div class="val" id="rMiss">0</div></div>
     </div>
+    <div class="diagBox" id="diagBox" style="display:none"></div>
+    <div class="diagBtns">
+      <button class="ghost" id="copyDiagBtn" style="margin-top:0">📋 진단 복사</button>
+      <button class="ghost" id="downloadDiagBtn" style="margin-top:0">⬇ 진단 다운로드</button>
+    </div>
+    <button id="applyDiagBtn" style="display:none">제안 적용하기</button>
     <button id="againBtn">다시 부르기</button>
     <button class="ghost" id="closeModalBtn">닫기</button>
   </div>
@@ -393,7 +406,7 @@
     <h3>사용법</h3>
     <ul>
       <li>곡 카드를 눌러 고르고 <b>시작하기</b>를 누르면 금영 반주와 실제 싱크 가사가 나와요. 일시정지·처음부터·결과 보기를 쓸 수 있어요.</li>
-      <li>피아노롤에서 <b>민트 막대</b>가 목표음, <b>핑크 선</b>이 내 음정이에요. '음정 오차'는 센트(100센트=반음) 단위예요.</li>
+      <li>피아노롤에서 <b>민트 막대</b>가 목표음이고 막대마다 가사 음절이 붙어요. 간주·인트로처럼 가사 없는 구간은 막대가 비어요. 내 음정선은 목표음에 맞으면 초록, 가까우면 노랑, 멀면 핑크예요. '내 음' 아래 신뢰도가 높을수록 음정 판단이 확실해요.</li>
       <li>이어폰을 끼면 반주가 마이크에 섞이지 않아 채점이 정확해요. <b>운전 중에는 조작하지 마세요.</b></li>
       <li>목표음은 간이 채보예요. 실제 멜로디와 음·박자가 조금 다를 수 있고, 추가곡은 간이 패턴이라 더 다를 수 있어요. 싱크가 어긋나면 '목표음 싱크'로 맞춰보세요.</li>
     </ul>
@@ -424,7 +437,7 @@
     <h3>마이크 모니터·에코</h3>
     <p>'내 목소리 듣기'를 켜면 내 목소리가 스피커/이어폰으로 들리고, 에코 양으로 울림을 조절해요. 스피커로 들으면 하울링(삐- 소리)이 생길 수 있으니 이어폰을 권장해요.</p>
     <h3>개인정보</h3>
-    <p>마이크 소리는 이 기기 안에서만 음정 분석해요. 녹음·전송·저장하지 않아요. 추가곡·MR 파일도 이 기기에만 저장돼요.</p>
+    <p>마이크 소리는 이 기기 안에서만 음정 분석해요. 원음은 녹음·전송하지 않고, 점수·음정 검출률·음량 같은 진단 수치만 이 기기(localStorage, 최근 20회)에 저장해요. 결과 화면에서 진단 복사/다운로드로 직접 공유할 수 있어요. 추가곡·MR 파일도 이 기기에만 저장돼요.</p>
     <button id="closeHelpBtn" type="button">닫기</button>
   </div>
 </div>
@@ -635,6 +648,7 @@ var syncOffset=0;
 var micStream=null, micOn=false, analyser=null, micBuf=null;
 var audioCtx=null, builtinGain=null, guideOsc=null, guideGain=null;
 var myMidi=null, myHz=0, myRms=0, lastVoicedAt=0, medianBuf=[];
+var myConfidence=0, stableMidi=null, pendingMidi=null, pendingCount=0;
 var trail=[];
 var score={earned:0,possible:0,sung:0,combo:0,maxCombo:0,hitNotes:0,judgedNotes:0,counts:{PERFECT:0,GREAT:0,GOOD:0,MISS:0}};
 var lastFrameT=performance.now(), judgeTimer=null, loadToken=0, loadTimer=null, realReady=false;
@@ -644,6 +658,14 @@ var inputMode="mic";            /* mic | keyboard | demo */
 var keyboardMidi=null, pressedKeys={};
 var micSource=null, micPreamp=null, monitorGain=null, echoGain=null, echoDelay=null, echoFeedback=null;
 var autoGainFactor=1, volDisplay=0, lastGainUiAt=0;
+/* 세션 진단: 원음 없이 수치만 수집해 이 기기에 저장 (분석용) */
+var DIAG_KEY="caraoke2-diag-sessions-v1";
+var diag=null, lastDiagReport=null, diagSuggestion=null;
+function newDiag(){return {startedAt:new Date().toISOString(),frames:0,voicedFrames:0,targetFrames:0,voicedTargetFrames:0,
+  rmsSum:0,rmsPeak:0,rmsCount:0,gainSum:0,gainMax:0,gainMin:99,gainCount:0,
+  centsBuckets:{le50:0,le100:0,le200:0,gt200:0},centsSignedSum:0,centsAbsSum:0,centsCount:0,
+  samples:[],sampleTimer:0,saved:false};}
+diag=newDiag();
 var kbOsc=null, kbGain=null;
 function effMidi(n){return n.midi+keyShift;}
 var syncedLyrics=[],lyricSongId=null;
@@ -658,7 +680,7 @@ function buildTimeline(){
   while(t+phraseDur<=song.duration+0.01){
     var sec=order[idx%4], notes=[];
     song.phrases[sec].forEach(function(n){
-      var note={start:t+n[0]*spb,dur:n[1]*spb,midi:n[2],syl:"♪",
+      var note={start:t+n[0]*spb,dur:n[1]*spb,midi:n[2],syl:n[3]||"♪",origSyl:n[3]||"♪",active:true,showSyl:true,
         phrase:idx,earned:0,possible:0,sung:0,judged:false,judgment:null,hitFlash:false};
       notes.push(note);timeline.push(note);
     });
@@ -669,10 +691,84 @@ function buildTimeline(){
   var midis=timeline.map(function(n){return n.midi;});
   baseMinMidi=Math.min.apply(null,midis)-2;baseMaxMidi=Math.max.apply(null,midis)+2;
   applyKeyRange();
+  applyLyricMask();
+}
+/* 가사 음절 분리: 한글·한자·가나는 한 글자씩, 영어는 단어 단위 */
+function splitSyllables(text){
+  var units=[],word="",spaceNext=false;
+  function flushWord(){if(word){units.push({syl:word,space:spaceNext});word="";spaceNext=false;}}
+  var chars=Array.from(text||"");
+  for(var i=0;i<chars.length;i++){
+    var ch=chars[i];
+    if(/\s/.test(ch)){flushWord();spaceNext=units.length>0;continue;}
+    if(/[A-Za-z0-9'\-]/.test(ch)){word+=ch;continue;}
+    flushWord();
+    if(/[ゃゅょっぁぃぅぇぉャュョッァィゥェォー]/.test(ch)&&units.length&&/[ぁ-んァ-ヶ]/.test(units[units.length-1].syl)){
+      units[units.length-1].syl+=ch;continue;
+    }
+    if(/[.,!?~…·:;()"“”]/.test(ch)){if(units.length)units[units.length-1].syl+=ch;continue;}
+    units.push({syl:ch,space:spaceNext});spaceNext=false;
+  }
+  flushWord();
+  return units.length?units:[{syl:"♪",space:false}];
+}
+function prepareLyricLines(){
+  var spb=60/(song.bpm||120);
+  syncedLyrics.forEach(function(line,i){
+    line.units=splitSyllables(line.text);
+    var nextT=(i+1<syncedLyrics.length)?syncedLyrics[i+1].t:song.duration;
+    var gap=Math.max(0.6,nextT-line.t);
+    var est=line.units.length*spb*1.15+0.4;
+    /* 다음 줄까지 계속 이어 부르는 구간이면 그때까지, 간주가 길면 가사 분량만큼만 */
+    line.end=(gap<=est*1.3)?nextT-0.05:line.t+Math.min(gap-0.3,Math.max(est,2.0));
+    if(line.end<line.t+0.5)line.end=line.t+0.5;
+  });
+}
+/* 목표음은 가사 있는 구간에만: 간주·인트로는 비우고, 막대에 실제 가사 음절을 붙임 */
+function applyLyricMask(){
+  if(!timeline.length)return;
+  if(!syncedLyrics.length||lyricSongId!==song.id){
+    timeline.forEach(function(n){n.active=true;n.syl=n.origSyl;n.showSyl=true;});
+    return;
+  }
+  prepareLyricLines();
+  var prevKey="";
+  timeline.forEach(function(n){
+    var mid=n.start+n.dur/2,line=null,li=-1;
+    for(var i=0;i<syncedLyrics.length;i++){
+      if(mid>=syncedLyrics[i].t-0.12&&mid<syncedLyrics[i].end){line=syncedLyrics[i];li=i;break;}
+      if(syncedLyrics[i].t>mid)break;
+    }
+    if(line){
+      n.active=true;
+      var prog=Math.max(0,Math.min(0.999,(mid-line.t)/Math.max(0.1,line.end-line.t)));
+      var ui=Math.floor(prog*line.units.length);
+      n.syl=line.units[ui].syl;
+      var key=li+":"+ui;
+      n.showSyl=(key!==prevKey);prevKey=key;
+    }else{
+      n.active=false;n.showSyl=false;prevKey="";
+    }
+  });
+  var act=timeline.filter(function(n){return n.active;});
+  if(act.length){
+    var midis=act.map(function(n){return n.midi;});
+    baseMinMidi=Math.min.apply(null,midis)-2;baseMaxMidi=Math.max.apply(null,midis)+2;
+    applyKeyRange();
+  }
+}
+function lyricGapLabel(t){
+  if(!syncedLyrics.length)return "";
+  if(t<syncedLyrics[0].t)return "인트로 ♪";
+  for(var i=0;i<syncedLyrics.length;i++){
+    if(t>=syncedLyrics[i].t&&t<syncedLyrics[i].end)return "";
+    if(syncedLyrics[i].t>t)return "간주 ♪";
+  }
+  return "아웃트로 ♪";
 }
 function resetScore(){
   score={earned:0,possible:0,sung:0,combo:0,maxCombo:0,hitNotes:0,judgedNotes:0,counts:{PERFECT:0,GREAT:0,GOOD:0,MISS:0}};
-  trail=[];curPhraseIdx=-2;
+  trail=[];curPhraseIdx=-2;diag=newDiag();lastDiagReport=null;diagSuggestion=null;
   timeline.forEach(function(n){n.earned=0;n.possible=0;n.sung=0;n.judged=false;n.judgment=null;n.hitFlash=false;});
   $("liveScore").textContent="0";$("combo").textContent="";
 }
@@ -680,7 +776,7 @@ function resetScore(){
 
 var lyricToken=0;
 function fetchLyrics(){
-  syncedLyrics=[];lyricSongId=song.id;
+  syncedLyrics=[];lyricSongId=song.id;applyLyricMask();
   if(!song.lyricTrack&&!song.searchQuery)return;
   var myToken=++lyricToken,mySong=song;
   function done(txt){
@@ -722,9 +818,11 @@ function parseLyrics(txt){
   if(!txt)return;
   syncedLyrics=txt.split("\n").map(function(line){
     var m=line.match(/^\[(\d+):(\d+(?:\.\d+)?)\]\s*(.*)$/);
-    return m?{t:(+m[1])*60+(+m[2]),text:m[3]}:null;
+    return m?{t:(+m[1])*60+(+m[2]),text:m[3].replace(/<\d+:\d+(?:\.\d+)?>/g,"").trim()}:null;
   }).filter(function(x){return x&&x.text;});
+  syncedLyrics.sort(function(a,b){return a.t-b.t;});
   curPhraseIdx=-2;
+  applyLyricMask();
   if(syncedLyrics.length&&song.firstLyric!==syncedLyrics[0].text){
     song.firstLyric=syncedLyrics[0].text;
     if(song.added)saveAddedSongs();
@@ -1030,7 +1128,7 @@ function updateMonitor(){
 }
 function stopMic(){
   if(micStream)micStream.getTracks().forEach(function(t){t.stop();});
-  micStream=null;micOn=false;analyser=null;micSource=null;micPreamp=null;autoGainFactor=1;volDisplay=0;myMidi=null;medianBuf=[];
+  micStream=null;micOn=false;analyser=null;micSource=null;micPreamp=null;autoGainFactor=1;volDisplay=0;myMidi=null;medianBuf=[];myConfidence=0;stableMidi=null;pendingMidi=null;pendingCount=0;
   $("micState").textContent="마이크 꺼짐";
   $("micTestBtn").textContent="마이크만 테스트";
   $("micTestBtn").className="";
@@ -1056,28 +1154,59 @@ function detectPitch(){
   if(rms<gate){return;}
   var sr=audioCtx.sampleRate,size=micBuf.length;
   var minLag=Math.floor(sr/1000),maxLag=Math.floor(sr/65);
-  var bestLag=-1,bestCorr=0;
+  /* 정규화 자기상관(NSDF식): 구간 에너지로 나눠 신뢰도를 0~1로 만듦 */
+  var prefix=new Float64Array(size+1);
+  for(i=0;i<size;i++)prefix[i+1]=prefix[i]+micBuf[i]*micBuf[i];
+  var norms=new Float32Array(maxLag+2),bestLag=-1,bestNorm=0;
   for(var lag=minLag;lag<=maxLag;lag++){
-    var corr=0;
-    for(i=0;i<size-lag;i++)corr+=micBuf[i]*micBuf[i+lag];
-    corr/=(size-lag);
-    if(corr>bestCorr){bestCorr=corr;bestLag=lag;}
+    var prod=0,n=size-lag;
+    for(i=0;i<n;i++)prod+=micBuf[i]*micBuf[i+lag];
+    var denom=Math.sqrt(prefix[n]*(prefix[size]-prefix[lag]))||1e-12;
+    var norm=prod/denom;
+    norms[lag]=norm;
+    if(norm>bestNorm){bestNorm=norm;bestLag=lag;}
   }
   if(bestLag<0)return;
-  var clarity=bestCorr/(rms*rms+1e-9);
-  if(clarity<Math.max(0.35,0.6-sens/200*0.25))return; /* 감도 높을수록 약한 음정도 인정 */
+  /* 옥타브(2배 주기) 오류 억제: 최고점과 거의 같은 가장 이른 피크를 선택 */
+  var chosen=bestLag;
+  for(lag=minLag+1;lag<bestLag;lag++){
+    if(norms[lag]>=norms[lag-1]&&norms[lag]>=norms[lag+1]&&norms[lag]>=bestNorm-0.06&&norms[lag]>0.55){
+      chosen=lag;break;
+    }
+  }
+  var clarity=norms[chosen];
+  var sensGate=Math.max(0.42,0.68-sens/200*0.22);
+  if(clarity<sensGate){myConfidence*=0.7;return;}
   /* 포물선 보간 */
-  function corrAt(lag){var c=0;for(var j=0;j<size-lag;j++)c+=micBuf[j]*micBuf[j+lag];return c/(size-lag);}
-  var c0=corrAt(bestLag-1),c1=bestCorr,c2=corrAt(bestLag+1);
+  var c0=norms[chosen-1]||clarity,c1=clarity,c2=norms[chosen+1]||clarity;
   var shift=0.5*(c0-c2)/((c0-2*c1+c2)||1e-9);
-  var freq=sr/(bestLag+shift);
+  if(shift>1||shift<-1)shift=0;
+  var freq=sr/(chosen+shift);
   if(freq<60||freq>1100)return;
-  myHz=freq;
   var midiFloat=69+12*Math.log2(freq/440);
+  var nowP=performance.now();
+  /* 직전 음과 정확히 옥타브 차이면 같은 음으로 접어 튐 방지 */
+  if(stableMidi!==null&&nowP-lastVoicedAt<600){
+    while(midiFloat-stableMidi>10.5)midiFloat-=12;
+    while(stableMidi-midiFloat>10.5)midiFloat+=12;
+  }
+  /* 큰 점프는 연속 3프레임 확인 후에만 인정 (잡음 튐 억제) */
+  if(stableMidi!==null&&nowP-lastVoicedAt<500&&Math.abs(midiFloat-stableMidi)>7&&clarity<0.88){
+    if(pendingMidi!==null&&Math.abs(midiFloat-pendingMidi)<1.5)pendingCount++;
+    else{pendingMidi=midiFloat;pendingCount=1;}
+    if(pendingCount<3){myConfidence=clarity*0.6;return;}
+  }
+  pendingMidi=null;pendingCount=0;
   medianBuf.push(midiFloat);if(medianBuf.length>5)medianBuf.shift();
   var sorted=medianBuf.slice().sort(function(a,b){return a-b;});
-  myMidi=sorted[Math.floor(sorted.length/2)];
-  lastVoicedAt=performance.now();
+  var med=sorted[Math.floor(sorted.length/2)];
+  /* 안정화: 가까운 음은 부드럽게, 멀리 이동하면 빠르게 따라감 */
+  if(stableMidi===null||nowP-lastVoicedAt>600||Math.abs(med-stableMidi)>4)stableMidi=med;
+  else stableMidi=stableMidi*0.5+med*0.5;
+  myMidi=stableMidi;
+  myHz=midiFreq(myMidi);
+  myConfidence=Math.max(0,Math.min(1,(clarity-0.35)/0.6));
+  lastVoicedAt=nowP;
 }
 function voicedNow(){
   if(inputMode==="keyboard")return keyboardMidi!==null;
@@ -1087,7 +1216,7 @@ function voicedNow(){
 function updateVirtualPitch(t){
   if(inputMode==="keyboard"){
     if(keyboardMidi!==null){
-      myMidi=keyboardMidi;myHz=midiFreq(keyboardMidi);myRms=0.3;
+      myMidi=keyboardMidi;myHz=midiFreq(keyboardMidi);myRms=0.3;myConfidence=1;stableMidi=keyboardMidi;
       lastVoicedAt=performance.now();
     }else myRms=0;
   }else if(inputMode==="demo"){
@@ -1095,7 +1224,7 @@ function updateVirtualPitch(t){
     if(n){
       /* 약간의 오차를 섞어 자동으로 따라 부름 */
       var errCents=Math.sin(t*2.1+n.start*1.7)*28+Math.sin(t*5.7)*10;
-      myMidi=effMidi(n)+errCents/100;myHz=midiFreq(myMidi);myRms=0.3;
+      myMidi=effMidi(n)+errCents/100;myHz=midiFreq(myMidi);myRms=0.3;myConfidence=1;stableMidi=myMidi;
       lastVoicedAt=performance.now();
     }else myRms=0;
   }
@@ -1148,6 +1277,164 @@ function restartSong(){
   }
   updateStartBtn();
 }
+
+/* ============ 세션 진단 ============ */
+function diagSample(t,dt){
+  if(!playing||!diag)return;
+  diag.frames++;
+  var voiced=voicedNow(), target=currentNoteAt(t);
+  if(voiced)diag.voicedFrames++;
+  if(target){diag.targetFrames++;if(voiced)diag.voicedTargetFrames++;}
+  if(inputMode==="mic"){
+    diag.rmsSum+=myRms;diag.rmsCount++;
+    if(myRms>diag.rmsPeak)diag.rmsPeak=myRms;
+    var g=sensGain()*autoGainFactor;
+    diag.gainSum+=g;diag.gainCount++;
+    if(g>diag.gainMax)diag.gainMax=g;
+    if(g<diag.gainMin)diag.gainMin=g;
+  }
+  if(voiced&&target){
+    var c=centsDiff(myMidi,effMidi(target)),a=Math.abs(c);
+    diag.centsSignedSum+=c;diag.centsAbsSum+=a;diag.centsCount++;
+    if(a<=50)diag.centsBuckets.le50++;
+    else if(a<=100)diag.centsBuckets.le100++;
+    else if(a<=200)diag.centsBuckets.le200++;
+    else diag.centsBuckets.gt200++;
+  }
+  diag.sampleTimer+=dt;
+  if(diag.sampleTimer>=0.1&&diag.samples.length<6000){
+    diag.sampleTimer=0;
+    diag.samples.push({t:Math.round(t*10)/10,m:voiced?Math.round(myMidi*100)/100:null});
+  }
+}
+function estimateSync(){
+  /* 부른 음정 궤적을 목표음과 시간축으로 밀어보며 가장 잘 맞는 오프셋 추정 */
+  var voiced=diag.samples.filter(function(x){return x.m!==null;});
+  if(voiced.length<80)return null;
+  function meanAbs(delta){
+    var sum=0,cnt=0;
+    voiced.forEach(function(x){
+      var n=currentNoteAt(x.t+delta);
+      if(n){sum+=Math.abs(centsDiff(x.m,effMidi(n)));cnt++;}
+    });
+    return cnt>=50?{mean:sum/cnt,cnt:cnt}:null;
+  }
+  var base=meanAbs(0);if(!base)return null;
+  var best={delta:0,mean:base.mean};
+  for(var d=-10;d<=10;d++){
+    if(d===0)continue;
+    var r=meanAbs(d/10);
+    if(r&&r.mean<best.mean)best={delta:d/10,mean:r.mean};
+  }
+  return {bestDeltaSec:best.delta,meanAbsCentsAt0:Math.round(base.mean),
+    meanAbsCentsAtBest:Math.round(best.mean),
+    improvementCents:Math.round(base.mean-best.mean),samples:voiced.length};
+}
+function buildDiagReport(total,acc,sungRatio){
+  var d=diag,detRate=d.targetFrames>0?Math.round(d.voicedTargetFrames/d.targetFrames*100):0;
+  var rmsAvg=d.rmsCount>0?d.rmsSum/d.rmsCount:0;
+  var syncEst=estimateSync();
+  var sugg=[],apply={};
+  if(inputMode==="mic"){
+    if(d.rmsPeak>0.7||rmsAvg>0.22){sugg.push("음량이 너무 커서 찌그러질 수 있어요. 마이크 감도를 낮춰보세요.");
+      apply.sens=Math.max(0,+$("micSens").value-30);}
+    else if(detRate<55&&(rmsAvg<0.02||d.gainMax>=sensGain()*3.8)){
+      sugg.push("음정 검출률이 낮고 입력이 작아요. 마이크 감도를 올려보세요.");
+      apply.sens=Math.min(200,+$("micSens").value+30);}
+    else if(detRate<55){sugg.push("음정 검출률이 낮아요. 마이크를 입에 가깝게, 반주 소리가 마이크에 섞이지 않게 이어폰을 써보세요.");}
+  }
+  if(syncEst&&Math.abs(syncEst.bestDeltaSec)>=0.2&&syncEst.improvementCents>=25){
+    var newSync=Math.max(-2,Math.min(2,Math.round((syncOffset+syncEst.bestDeltaSec)*10)/10));
+    sugg.push("싱크가 약 "+Math.abs(syncEst.bestDeltaSec).toFixed(1)+"초 어긋난 것으로 추정돼요. 목표음 싱크를 "+(newSync>0?"+":"")+newSync.toFixed(1)+"초로 바꿔보세요. (목표음이 간이 채보라 추정치예요)");
+    apply.sync=newSync;
+  }
+  if(d.centsCount>50){
+    var bias=d.centsSignedSum/d.centsCount;
+    if(bias>45)sugg.push("전반적으로 음정이 높게 잡혀요(평균 +"+Math.round(bias)+"센트). 키를 −1 해보거나 목표음 채보 차이일 수 있어요.");
+    else if(bias<-45)sugg.push("전반적으로 음정이 낮게 잡혀요(평균 "+Math.round(bias)+"센트). 키를 +1 해보거나 목표음 채보 차이일 수 있어요.");
+  }
+  if(!sugg.length)sugg.push("뚜렷한 문제는 안 보여요. 지금 설정이 괜찮아요.");
+  diagSuggestion=apply;
+  return {version:1,startedAt:d.startedAt,finishedAt:new Date().toISOString(),
+    song:{id:song.id,title:song.title,artist:song.artist,ky:song.ky||null},
+    inputMode:inputMode,mode:mode,
+    settings:{micSens:+$("micSens").value,syncOffset:syncOffset,keyShift:keyShift,
+      octaveIgnore:$("octaveIgnore").checked},
+    score:{total:total,accuracy:acc,sungRatio:sungRatio,maxCombo:score.maxCombo,
+      hitNotes:score.hitNotes,judgedNotes:score.judgedNotes,counts:score.counts},
+    pitch:{detectionRatePct:detRate,voicedFrames:d.voicedFrames,targetFrames:d.targetFrames,
+      meanAbsCents:d.centsCount?Math.round(d.centsAbsSum/d.centsCount):null,
+      meanSignedCents:d.centsCount?Math.round(d.centsSignedSum/d.centsCount):null,
+      centsBuckets:d.centsBuckets},
+    volume:{rmsAvg:Math.round(rmsAvg*10000)/10000,rmsPeak:Math.round(d.rmsPeak*10000)/10000},
+    autoGain:{avg:d.gainCount?Math.round(d.gainSum/d.gainCount*100)/100:null,
+      max:Math.round(d.gainMax*100)/100,min:d.gainMin<99?Math.round(d.gainMin*100)/100:null},
+    syncEstimate:syncEst,suggestions:sugg,
+    note:"마이크 원음은 녹음·전송하지 않았고 수치만 저장했어요."};
+}
+function saveDiagReport(report){
+  try{
+    var list=JSON.parse(localStorage.getItem(DIAG_KEY)||"[]");
+    list.push(report);if(list.length>20)list=list.slice(-20);
+    localStorage.setItem(DIAG_KEY,JSON.stringify(list));
+  }catch(e){}
+}
+function renderDiag(report){
+  var box=$("diagBox");box.style.display="block";
+  var html="<b>세션 진단</b> (이 기기에 저장됨)<br>"+
+    "음정 검출률 "+report.pitch.detectionRatePct+"% · 평균 오차 "+
+    (report.pitch.meanAbsCents===null?"—":report.pitch.meanAbsCents+"센트")+"<br>"+
+    "음량 평균 "+report.volume.rmsAvg+" · 피크 "+report.volume.rmsPeak+
+    " · 증폭 평균 ×"+(report.autoGain.avg===null?"—":report.autoGain.avg)+"<br>"+
+    "오차 분포 ≤50센트 "+report.pitch.centsBuckets.le50+" · ≤100 "+report.pitch.centsBuckets.le100+
+    " · ≤200 "+report.pitch.centsBuckets.le200+" · 초과 "+report.pitch.centsBuckets.gt200;
+  if(report.syncEstimate)html+="<br>싱크 추정 오프셋 "+report.syncEstimate.bestDeltaSec.toFixed(1)+
+    "초 (개선 "+report.syncEstimate.improvementCents+"센트)";
+  html+='<div class="sugg">💡 '+report.suggestions.join("<br>💡 ")+"</div>";
+  box.innerHTML=html;
+  var hasApply=diagSuggestion&&(diagSuggestion.sens!==undefined||diagSuggestion.sync!==undefined);
+  $("applyDiagBtn").style.display=hasApply?"block":"none";
+  if(hasApply){
+    var parts=[];
+    if(diagSuggestion.sens!==undefined)parts.push("감도 "+diagSuggestion.sens);
+    if(diagSuggestion.sync!==undefined)parts.push("싱크 "+diagSuggestion.sync.toFixed(1)+"초");
+    $("applyDiagBtn").textContent="제안 적용하기 ("+parts.join(" · ")+")";
+  }
+}
+function diagText(){
+  return lastDiagReport?JSON.stringify(lastDiagReport,null,2):"";
+}
+$("copyDiagBtn").onclick=function(){
+  var txt=diagText();if(!txt)return;
+  function done(){showBanner("진단을 복사했어요. 붙여넣어 보내면 분석할 수 있어요.",true);}
+  if(navigator.clipboard&&navigator.clipboard.writeText){
+    navigator.clipboard.writeText(txt).then(done,function(){fallbackCopy();});
+  }else fallbackCopy();
+  function fallbackCopy(){
+    var ta=document.createElement("textarea");ta.value=txt;document.body.appendChild(ta);
+    ta.select();try{document.execCommand("copy");done();}catch(e){}
+    document.body.removeChild(ta);
+  }
+};
+$("downloadDiagBtn").onclick=function(){
+  var txt=diagText();if(!txt)return;
+  var blob=new Blob([txt],{type:"application/json"});
+  var a=document.createElement("a");a.href=URL.createObjectURL(blob);
+  a.download="caraoke-diag-"+new Date().toISOString().slice(0,19).replace(/[:T]/g,"-")+".json";
+  document.body.appendChild(a);a.click();document.body.removeChild(a);
+  setTimeout(function(){URL.revokeObjectURL(a.href);},2000);
+};
+$("applyDiagBtn").onclick=function(){
+  if(!diagSuggestion)return;
+  if(diagSuggestion.sens!==undefined){
+    $("micSens").value=diagSuggestion.sens;
+    $("micSens").dispatchEvent(new Event("input"));
+  }
+  if(diagSuggestion.sync!==undefined){syncOffset=diagSuggestion.sync;updSync();}
+  $("applyDiagBtn").style.display="none";
+  showBanner("제안을 적용했어요. 다시 불러서 비교해보세요.",true);
+};
+
 function finishSong(){
   if(finished)return;
   /* 남은 음 판정 마무리 */
@@ -1169,6 +1456,9 @@ function finishSong(){
   $("rGreat").textContent=score.counts.GREAT;
   $("rGood").textContent=score.counts.GOOD;
   $("rMiss").textContent=score.counts.MISS;
+  lastDiagReport=buildDiagReport(total,acc,sungRatio);
+  if(!diag.saved){diag.saved=true;saveDiagReport(lastDiagReport);}
+  renderDiag(lastDiagReport);
   $("resultModal").className="modal show";
 }
 
@@ -1281,6 +1571,7 @@ function judgeNote(n){
 function currentNoteAt(t){
   for(var i=0;i<timeline.length;i++){
     var n=timeline[i];
+    if(n.active===false)continue;
     if(t>=n.start&&t<n.start+n.dur)return n;
     if(n.start>t)return null;
   }
@@ -1345,6 +1636,7 @@ function drawRoll(t){
   /* 목표음 막대 */
   var noteH=Math.max(11,(H-padT-padB)/range*0.72);
   timeline.forEach(function(n){
+    if(n.active===false)return;
     var nx=x(n.start),nw=Math.max(6,n.dur*pxPerSec-3);
     if(nx+nw<0||nx>W)return;
     var ny=y(effMidi(n))-noteH/2;
@@ -1361,24 +1653,42 @@ function drawRoll(t){
     ctx2d.beginPath();
     if(ctx2d.roundRect)ctx2d.roundRect(nx,ny,nw,noteH,5);else ctx2d.rect(nx,ny,nw,noteH);
     ctx2d.fill();
-    if(nw>30){
-      ctx2d.fillStyle="rgba(10,10,20,.85)";
-      ctx2d.font="bold 11px sans-serif";
-      ctx2d.fillText(n.syl,nx+5,ny+noteH/2+4);
+    if(n.showSyl&&n.syl&&n.syl!=="♪"){
+      ctx2d.font="bold 12px sans-serif";
+      var tw=ctx2d.measureText(n.syl).width;
+      if(tw<=nw-4){
+        ctx2d.fillStyle="rgba(8,12,16,.9)";
+        ctx2d.fillText(n.syl,nx+(nw-tw)/2,ny+noteH/2+4);
+      }else{
+        /* 막대가 좁으면 음절을 막대 위에 붙여 표시 */
+        ctx2d.fillStyle=active?"#a7ffe2":"rgba(167,255,226,.85)";
+        ctx2d.fillText(n.syl,nx+Math.max(0,(nw-tw)/2),ny-4);
+      }
     }
   });
-  /* 내 음 궤적 */
+  var gapLabel=lyricGapLabel(t);
+  if(gapLabel&&playing){
+    ctx2d.fillStyle="rgba(167,167,196,.75)";
+    ctx2d.font="bold 14px sans-serif";
+    var gw=ctx2d.measureText(gapLabel).width;
+    ctx2d.fillText(gapLabel,playX-gw/2,24);
+  }
+  /* 내 음 궤적: 목표음에 맞으면 초록, 가까우면 노랑, 멀면 핑크. 신뢰도 낮으면 옅게 */
   if(trail.length>1){
-    ctx2d.strokeStyle="rgba(255,61,113,.9)";ctx2d.lineWidth=2.5;
-    ctx2d.shadowColor="rgba(255,61,113,.8)";ctx2d.shadowBlur=8;
-    ctx2d.beginPath();
-    var started=false;
-    trail.forEach(function(p){
-      var px=x(p.t),py=y(p.m);
-      if(px<-10||px>W+10){started=false;return;}
-      if(!started){ctx2d.moveTo(px,py);started=true;}else ctx2d.lineTo(px,py);
-    });
-    ctx2d.stroke();ctx2d.lineWidth=1;ctx2d.shadowBlur=0;
+    ctx2d.lineWidth=3;ctx2d.lineCap="round";
+    for(var ti=1;ti<trail.length;ti++){
+      var p0=trail[ti-1],p1=trail[ti];
+      if(p1.t-p0.t>0.25)continue;
+      var x0=x(p0.t),x1=x(p1.t);
+      if(x1<-10||x0>W+10)continue;
+      var col=p1.c===null||p1.c===undefined?"255,61,113":
+        Math.abs(p1.c)<=50?"61,255,150":Math.abs(p1.c)<=100?"255,209,102":"255,61,113";
+      var alpha=0.35+0.6*(p1.conf===undefined?1:p1.conf);
+      ctx2d.strokeStyle="rgba("+col+","+alpha+")";
+      ctx2d.shadowColor="rgba("+col+",.8)";ctx2d.shadowBlur=7;
+      ctx2d.beginPath();ctx2d.moveTo(x0,y(p0.m));ctx2d.lineTo(x1,y(p1.m));ctx2d.stroke();
+    }
+    ctx2d.lineWidth=1;ctx2d.shadowBlur=0;
   }
   /* 플레이헤드 */
   ctx2d.strokeStyle="rgba(255,255,255,.75)";ctx2d.lineWidth=2;
@@ -1387,9 +1697,14 @@ function drawRoll(t){
   /* 내 음 점 */
   if(voicedNow()){
     var dm=foldToRange(myMidi);
-    ctx2d.fillStyle="#ff3d71";
-    ctx2d.shadowColor="#ff3d71";ctx2d.shadowBlur=14;
-    ctx2d.beginPath();ctx2d.arc(playX,y(dm),7,0,Math.PI*2);ctx2d.fill();
+    var curN=currentNoteAt(t);
+    var dc=curN?centsDiff(myMidi,effMidi(curN)):null;
+    var dotCol=dc===null?"#ff3d71":Math.abs(dc)<=50?"#3dff96":Math.abs(dc)<=100?"#ffd166":"#ff3d71";
+    ctx2d.globalAlpha=0.45+0.55*myConfidence;
+    ctx2d.fillStyle=dotCol;
+    ctx2d.shadowColor=dotCol;ctx2d.shadowBlur=14;
+    ctx2d.beginPath();ctx2d.arc(playX,y(dm),6+3*myConfidence,0,Math.PI*2);ctx2d.fill();
+    ctx2d.globalAlpha=1;
     ctx2d.shadowBlur=0;
     ctx2d.fillStyle="#0a0a14";
     ctx2d.beginPath();ctx2d.arc(playX,y(dm),3,0,Math.PI*2);ctx2d.fill();
@@ -1401,11 +1716,13 @@ function updateLyrics(t){
   if(syncedLyrics.length){
     var li=-1;
     for(var k=0;k<syncedLyrics.length;k++){if(syncedLyrics[k].t<=t)li=k;else break;}
-    var key=10000+li;
+    var inGap=li<0||t>=syncedLyrics[li].end;
+    var key=10000+li+(inGap?500000:0);
     if(key!==curPhraseIdx){
       curPhraseIdx=key;
-      $("curLine").textContent=li>=0?syncedLyrics[li].text:"♪ ♪ ♪";
-      $("nextLine").textContent=syncedLyrics[li+1]?syncedLyrics[li+1].text:"";
+      $("curLine").textContent=inGap?(lyricGapLabel(t)||"♪ ♪ ♪"):syncedLyrics[li].text;
+      var nxt=inGap?(li<0?syncedLyrics[0]:syncedLyrics[li+1]):syncedLyrics[li+1];
+      $("nextLine").textContent=nxt?nxt.text:"";
     }
     return;
   }
@@ -1445,8 +1762,11 @@ function loop(now){
   var t=rawT+syncOffset;
   updateVirtualPitch(t);
   scoreFrame(t,dt);
+  diagSample(t,dt);
   if(playing&&voicedNow()){
-    trail.push({t:t,m:foldToRange(myMidi)});
+    var tn=currentNoteAt(t);
+    trail.push({t:t,m:foldToRange(myMidi),conf:myConfidence,
+      c:tn?centsDiff(myMidi,effMidi(tn)):null});
     while(trail.length&&trail[0].t<t-4)trail.shift();
   }
   var dispT=(!playing&&pausedAt<0.2&&!finished)?song.offset-1.2:t;
@@ -1465,10 +1785,11 @@ function loop(now){
   /* 표시 갱신 */
   var voiced=voicedNow();
   $("myNote").textContent=voiced?midiName(Math.round(myMidi)):"—";
-  $("myHz").textContent=voiced?Math.round(myHz)+" Hz":"";
+  $("myHz").textContent=voiced?(Math.round(myHz)+" Hz · 신뢰도 "+Math.round(myConfidence*100)+"%"+
+    (myConfidence>=0.7?" (확실)":myConfidence>=0.4?" (보통)":" (약함)")):"";
   var target=currentNoteAt(t);
   $("targetNote").textContent=target?midiName(effMidi(target)):"—";
-  $("targetSub").textContent=target?("“"+target.syl+"”"):(playing&&rawT<song.offset?"인트로":"");
+  $("targetSub").textContent=target?("“"+target.syl+"”"):(playing?(lyricGapLabel(t)||(rawT<song.offset?"인트로":"")):"");
   if(voiced&&target){
     var cents=Math.round(centsDiff(myMidi,effMidi(target)));
     $("centVal").textContent=(cents>0?"+":"")+cents;
