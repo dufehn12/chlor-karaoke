@@ -222,6 +222,57 @@
   .cardBtns button{min-height:50px;font-size:15px}
   #nextQueueBtn{background:linear-gradient(135deg,#ffb03d,var(--yellow));color:#241a00;margin-bottom:9px}
   #autoNextNote{color:#ffd9ae;font-size:13px;line-height:1.55;margin:0 0 9px;display:none}
+
+  /* === impeccable polish (2026-12-21) === */
+  :root{--dim:#c2c2dc;--line:#3a3a5c}
+  body{background:var(--bg)}
+  .appHeader h1{background:none;-webkit-background-clip:initial;background-clip:initial;color:var(--text);filter:none}
+  .stage{box-shadow:0 18px 50px rgba(0,0,0,.45);margin-bottom:4px}
+  /* 분홍 그라데이션은 시작 버튼만 */
+  #searchBtn,.primaryBtn,.tabs button.on,.badge.selBadge,.result .actions .singBtn,
+  .card button,#nextQueueBtn,.wkey.down,.bkey.down{
+    background:transparent;border:1px solid var(--line);color:var(--text);box-shadow:none}
+  .tabs button.on{border-color:var(--cyan);color:var(--cyan)}
+  .badge.selBadge{border-color:var(--pink);color:#ff8fab}
+  .badge.lang{background:transparent;border:1px solid rgba(46,230,214,.55);color:var(--cyan)}
+  .badge.queueBadge{background:transparent;border:1px solid rgba(255,210,61,.6);color:var(--yellow)}
+  .queueItem .qn{background:transparent;border:1px solid rgba(255,210,61,.6);color:var(--yellow)}
+  .song.sel{background:var(--panel);box-shadow:0 0 0 1px var(--pink)}
+  #helpBtn{box-shadow:none}
+  .queueBox{border-color:var(--line);box-shadow:none}
+  .modeBtns button.on{box-shadow:none}
+  .badge.ky{box-shadow:none}
+  /* 색 의미: 민트=목표음, 초록=맞음, 노랑=가사 채움/PERFECT, 보라=내 음 */
+  /* Hallmark 시그니처: 가사 음절이 노랗게 채워짐 */
+  #curLine span{color:#9a9ac0}
+  #curLine span.on{color:var(--yellow);text-shadow:0 0 18px rgba(255,210,61,.55)}
+  #curLine span.done{color:#ffe9a3}
+  /* 접이식 */
+  details.fold{background:var(--panel);border:1px solid var(--line);border-radius:20px;margin:14px 0 12px;overflow:hidden}
+  details.fold>summary{cursor:pointer;font-weight:900;font-size:16px;padding:16px;list-style:none;min-height:52px;display:flex;align-items:center}
+  details.fold>summary::-webkit-details-marker{display:none}
+  details.fold>summary::after{content:"＋";margin-left:auto;color:var(--dim);font-weight:900}
+  details.fold[open]>summary::after{content:"−"}
+  details.fold .addBox,details.fold .controls{border:none;border-radius:0;margin:0;background:transparent}
+  details.advFold{background:transparent;border:none;border-radius:0;margin:6px 0 0}
+  details.advFold>summary{padding:12px 0;font-size:14px;color:var(--dim);min-height:44px}
+  /* 최소 글씨 12px + 대비 */
+  .scoreBox .lab,.ro .lab,.ro .sub,.stat .lab{font-size:12px}
+  .badge{font-size:12px}
+  .song .m,.legend,.addHint,.honest{font-size:12.5px}
+  @media(max-width:560px){.song .a{font-size:12px}.song .m{font-size:12px}}
+  .bkey{font-size:12px}
+  /* 접근성 */
+  :focus-visible{outline:3px solid var(--cyan);outline-offset:2px}
+  @media (prefers-reduced-motion: reduce){
+    *,*::before,*::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}
+    button:active{transform:none}
+  }
+  /* 모바일 시작 버튼 하단 고정 */
+  @media(max-width:700px){
+    .transport{position:sticky;bottom:calc(10px + env(safe-area-inset-bottom,0px));z-index:40;
+      background:rgba(10,10,20,.92);padding:10px;border:1px solid var(--line);border-radius:20px}
+  }
 </style>
 </head>
 <body>
@@ -234,8 +285,100 @@
   <button id="helpBtn" type="button">? 도움말</button>
 </header>
 
+<div class="stage">
+  <div class="stageTop">
+    <div class="nowTitle" id="nowTitle"></div>
+    <div class="combo" id="combo"></div>
+    <div class="scoreBox"><div class="num" id="liveScore">0</div><div class="lab">SCORE</div></div>
+  </div>
+  <canvas id="roll"></canvas>
+  <div class="legend"><span><span class="sw" style="background:#2ee6be"></span>목표음·가사 음절 (가사 구간만)</span><span><span class="sw" style="background:#7dffcb"></span>맞으면 초록</span><span><span class="sw" style="background:#8b7bff;border:1.5px solid #fff"></span>내 음 계단 블록</span></div>
+  <div id="judge" aria-live="polite"></div>
+  <div class="lyrics">
+    <div id="curLine"></div>
+    <div id="nextLine"></div>
+  </div>
+</div>
+
+<div class="banner" id="banner" role="status" aria-live="polite"></div>
+
+<div class="readouts">
+  <div class="ro"><div class="lab">내 음</div><div class="val" id="myNote">—</div><div class="sub" id="myHz"></div></div>
+  <div class="ro"><div class="lab">목표음</div><div class="val" id="targetNote">—</div><div class="sub" id="targetSub"></div></div>
+  <div class="ro"><div class="lab">음정 오차</div><div class="val" id="centVal">—</div><div class="sub" id="centSub"></div></div>
+  <div class="ro"><div class="lab">입력 음량</div><div class="volTrack"><div id="volBar"></div></div><div class="sub" id="micState">마이크 꺼짐</div></div>
+</div>
+
+<div class="transport">
+  <button id="startBtn">▶ 시작하기</button>
+  <button class="sub" id="restartBtn">↺ 처음부터</button>
+  <button class="sub" id="finishBtn">결과 보기</button>
+</div>
+<div class="progress"><span id="tCur">0:00</span><div class="pTrack"><div id="pBar"></div></div><span id="tDur">0:00</span></div>
+
+
+<div class="songs" id="songs"></div>
+
+<section class="queueBox" id="queueBox">
+  <div class="queueHead">
+    <h2>🎟 예약곡 <span id="queueCount"></span></h2>
+    <button id="queueNextBtn" type="button">다음 곡 ▶</button>
+    <button id="queueClearBtn" type="button">전부 취소</button>
+  </div>
+  <div id="queueList"></div>
+</section>
+
+<div class="inputBox">
+  <h2>입력 모드</h2>
+  <div class="modeBtns" id="inputModeBtns">
+    <button type="button" data-imode="mic" class="on">🎙 마이크</button>
+    <button type="button" data-imode="keyboard">🎹 가상 키보드</button>
+    <button type="button" data-imode="demo">🤖 데모 자동</button>
+  </div>
+  <div id="inputModeHint"></div>
+  <div id="keyboard" aria-label="가상 키보드 C4부터 E5"></div>
+</div>
+
+<details class="fold ctlFold" open><summary>조절</summary>
+<div class="controls">
+  <h2>자주 쓰는 조절</h2>
+  <div class="ctl"><label for="accVol">반주 음량</label>
+    <input type="range" id="accVol" min="0" max="100" value="85"><span class="v" id="accVolV">85%</span></div>
+  <div class="ctl"><label for="guideVol">가이드 멜로디</label>
+    <input type="range" id="guideVol" min="0" max="100" value="18"><span class="v" id="guideVolV">18%</span></div>
+  <div class="ctl"><label for="micSens">마이크 감도</label>
+    <input type="range" id="micSens" min="0" max="200" value="130"><span class="v" id="micSensV">130</span></div>
+  <div class="ctl"><label>키 조절</label>
+    <div class="keyShiftBtns"><button id="keyMinus" type="button">−</button><button id="keyPlus" type="button">＋</button></div>
+    <span class="v" id="keyShiftV">0</span></div>
+  <div class="honest" id="keyNotice"></div>
+  <details class="fold advFold"><summary>고급 조절</summary>
+<div class="ctl"><label>가사·음정 싱크</label>
+    <div class="btns"><button id="syncMinus">−0.05초</button><button id="syncPlus">+0.05초</button><button id="syncReset">초기화</button></div>
+    <span class="v" id="syncV">0.00초</span></div>
+  <div class="honest" id="syncNotice"></div>
+  <div class="ctl"><label>옥타브 무시</label>
+    <label class="switch"><input type="checkbox" id="octaveIgnore" checked>
+    <span>한 옥타브 높게/낮게 불러도 같은 음으로 인정</span></label></div>
+  <div class="ctl"><label>내 목소리 듣기</label>
+    <label class="switch"><input type="checkbox" id="monitorOn">
+    <span>모니터 켜기 — 에코도 이때 들려요 (이어폰 권장, 스피커면 하울링 주의)</span></label></div>
+  <div class="ctl"><label for="monitorVol">모니터 음량</label>
+    <input type="range" id="monitorVol" min="0" max="100" value="50"><span class="v" id="monitorVolV">50%</span></div>
+  <div class="ctl"><label for="echoAmt">에코 양</label>
+    <input type="range" id="echoAmt" min="0" max="100" value="0"><span class="v" id="echoAmtV">0%</span></div>
+  <div class="rowBtns">
+    <button id="modeBtn">내장 반주로 전환</button>
+    <button id="micTestBtn">마이크만 테스트</button>
+  </div>
+  <div class="notes" id="loadStatus" style="margin-top:10px"></div>
+</details>
+</div>
+</details>
+
+<details class="fold addFold"><summary>곡 추가</summary>
 <section class="addBox">
-  <h2>곡 추가</h2>
+  
   <div class="tabs" id="addTabs">
     <button type="button" data-tab="ky" class="on">금영 검색</button>
     <button type="button" data-tab="yt">유튜브 링크</button>
@@ -250,7 +393,7 @@
         placeholder="곡명 가수 (예: 아이유 밤편지)">
       <button id="searchBtn">금영 반주 찾기</button>
     </div>
-    <div id="searchStatus"></div>
+    <div id="searchStatus" role="status" aria-live="polite"></div>
     <div id="searchResults"></div>
     <p class="addHint">검색하면 금영 노래방 반주를 찾아 곡 목록에 추가해요. 가사는 자동으로 불러오고, 추가한 곡은 이 기기(IndexedDB)에 저장돼요. 추가곡의 목표음은 간이 패턴이라 실제 멜로디와 다를 수 있어요.</p>
   </div>
@@ -322,99 +465,11 @@
   </div>
 </section>
 
-<div class="songs" id="songs"></div>
+</details>
 
-<section class="queueBox" id="queueBox">
-  <div class="queueHead">
-    <h2>🎟 예약곡 <span id="queueCount"></span></h2>
-    <button id="queueNextBtn" type="button">다음 곡 ▶</button>
-    <button id="queueClearBtn" type="button">전부 취소</button>
-  </div>
-  <div id="queueList"></div>
-</section>
+<p class="notes">이어폰을 끼면 채점이 정확해요. <b>운전 중에는 조작하지 마세요.</b> 자세한 안내는 도움말을 보세요.</p>
 
-<div class="stage">
-  <div class="stageTop">
-    <div class="nowTitle" id="nowTitle"></div>
-    <div class="combo" id="combo"></div>
-    <div class="scoreBox"><div class="num" id="liveScore">0</div><div class="lab">SCORE</div></div>
-  </div>
-  <canvas id="roll"></canvas>
-  <div class="legend"><span><span class="sw" style="background:#2ee6be"></span>목표음·가사 음절 (가사 구간만)</span><span><span class="sw" style="background:#7dffcb"></span>맞으면 초록</span><span><span class="sw" style="background:#8b7bff;border:1.5px solid #fff"></span>내 음 계단 블록</span></div>
-  <div id="judge"></div>
-  <div class="lyrics">
-    <div id="curLine"></div>
-    <div id="nextLine"></div>
-  </div>
-</div>
-
-<div class="banner" id="banner"></div>
-
-<div class="readouts">
-  <div class="ro"><div class="lab">내 음</div><div class="val" id="myNote">—</div><div class="sub" id="myHz"></div></div>
-  <div class="ro"><div class="lab">목표음</div><div class="val" id="targetNote">—</div><div class="sub" id="targetSub"></div></div>
-  <div class="ro"><div class="lab">음정 오차</div><div class="val" id="centVal">—</div><div class="sub" id="centSub"></div></div>
-  <div class="ro"><div class="lab">입력 음량</div><div class="volTrack"><div id="volBar"></div></div><div class="sub" id="micState">마이크 꺼짐</div></div>
-</div>
-
-<div class="transport">
-  <button id="startBtn">▶ 시작하기</button>
-  <button class="sub" id="restartBtn">↺ 처음부터</button>
-  <button class="sub" id="finishBtn">결과 보기</button>
-</div>
-<div class="progress"><span id="tCur">0:00</span><div class="pTrack"><div id="pBar"></div></div><span id="tDur">0:00</span></div>
-
-<div class="inputBox">
-  <h2>입력 모드</h2>
-  <div class="modeBtns" id="inputModeBtns">
-    <button type="button" data-imode="mic" class="on">🎙 마이크</button>
-    <button type="button" data-imode="keyboard">🎹 가상 키보드</button>
-    <button type="button" data-imode="demo">🤖 데모 자동</button>
-  </div>
-  <div id="inputModeHint"></div>
-  <div id="keyboard" aria-label="가상 키보드 C4부터 E5"></div>
-</div>
-
-<div class="controls">
-  <h2>조절</h2>
-  <div class="ctl"><label for="accVol">반주 음량</label>
-    <input type="range" id="accVol" min="0" max="100" value="85"><span class="v" id="accVolV">85%</span></div>
-  <div class="ctl"><label for="guideVol">가이드 멜로디</label>
-    <input type="range" id="guideVol" min="0" max="100" value="18"><span class="v" id="guideVolV">18%</span></div>
-  <div class="ctl"><label for="micSens">마이크 감도</label>
-    <input type="range" id="micSens" min="0" max="200" value="130"><span class="v" id="micSensV">130</span></div>
-  <div class="ctl"><label>가사·음정 싱크</label>
-    <div class="btns"><button id="syncMinus">−0.05초</button><button id="syncPlus">+0.05초</button><button id="syncReset">초기화</button></div>
-    <span class="v" id="syncV">0.00초</span></div>
-  <div class="honest" id="syncNotice"></div>
-  <div class="ctl"><label>옥타브 무시</label>
-    <label class="switch"><input type="checkbox" id="octaveIgnore" checked>
-    <span>한 옥타브 높게/낮게 불러도 같은 음으로 인정</span></label></div>
-  <div class="ctl"><label>키 조절</label>
-    <div class="keyShiftBtns"><button id="keyMinus" type="button">−</button><button id="keyPlus" type="button">＋</button></div>
-    <span class="v" id="keyShiftV">0</span></div>
-  <div class="honest" id="keyNotice"></div>
-  <div class="ctl"><label>내 목소리 듣기</label>
-    <label class="switch"><input type="checkbox" id="monitorOn">
-    <span>모니터 켜기 — 에코도 이때 들려요 (이어폰 권장, 스피커면 하울링 주의)</span></label></div>
-  <div class="ctl"><label for="monitorVol">모니터 음량</label>
-    <input type="range" id="monitorVol" min="0" max="100" value="50"><span class="v" id="monitorVolV">50%</span></div>
-  <div class="ctl"><label for="echoAmt">에코 양</label>
-    <input type="range" id="echoAmt" min="0" max="100" value="0"><span class="v" id="echoAmtV">0%</span></div>
-  <div class="rowBtns">
-    <button id="modeBtn">내장 반주로 전환</button>
-    <button id="micTestBtn">마이크만 테스트</button>
-  </div>
-  <div class="notes" id="loadStatus" style="margin-top:10px"></div>
-</div>
-
-<p class="notes">
-  <b>금영 반주예요.</b> 위 검색으로 다른 노래도 추가할 수 있어요. 가사는 실제 곡 싱크 가사를 자동으로 불러와요. 목표음은 원곡 보컬에서 추출한 실제 멜로디 채보예요(긴 음은 긴 막대로 나와요). 금영 반주 앞 무음 구간은 곡마다 재서 자동 보정했어요. 그래도 어긋나면 싱크 버튼으로 0.05초씩 맞추세요(곡마다 저장돼요).<br>
-  이어폰을 끼고 부르면 반주가 마이크에 섞이지 않아 채점이 정확해져요. <b>운전 중에는 조작하지 마세요.</b><br>
-  마이크 소리는 이 기기 안에서만 분석해요. 원음은 녹음·전송하지 않고, 점수·음정 검출률 같은 진단 수치만 이 기기에 저장해요.
-</p>
-
-<div class="modal" id="resultModal">
+<div class="modal" id="resultModal" role="dialog" aria-modal="true" aria-label="노래 결과">
   <div class="card">
     <div class="grade" id="rGrade">S</div>
     <div class="total" id="rTotal">0점</div>
@@ -448,7 +503,7 @@
   </div>
 </div>
 
-<div class="modal" id="helpModal">
+<div class="modal" id="helpModal" role="dialog" aria-modal="true" aria-label="도움말">
   <div class="card helpCard">
     <h2>🎤 CARAOKE 도움말</h2>
     <h3>사용법</h3>
