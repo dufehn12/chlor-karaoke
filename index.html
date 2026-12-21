@@ -383,9 +383,10 @@
     <input type="range" id="guideVol" min="0" max="100" value="18"><span class="v" id="guideVolV">18%</span></div>
   <div class="ctl"><label for="micSens">마이크 감도</label>
     <input type="range" id="micSens" min="0" max="200" value="130"><span class="v" id="micSensV">130</span></div>
-  <div class="ctl"><label>목표음 싱크</label>
-    <div class="btns"><button id="syncMinus">−0.1초</button><button id="syncPlus">+0.1초</button></div>
-    <span class="v" id="syncV">0.0초</span></div>
+  <div class="ctl"><label>가사·음정 싱크</label>
+    <div class="btns"><button id="syncMinus">−0.05초</button><button id="syncPlus">+0.05초</button><button id="syncReset">초기화</button></div>
+    <span class="v" id="syncV">0.00초</span></div>
+  <div class="honest" id="syncNotice"></div>
   <div class="ctl"><label>옥타브 무시</label>
     <label class="switch"><input type="checkbox" id="octaveIgnore" checked>
     <span>한 옥타브 높게/낮게 불러도 같은 음으로 인정</span></label></div>
@@ -408,7 +409,7 @@
 </div>
 
 <p class="notes">
-  <b>금영 반주예요.</b> 위 검색으로 다른 노래도 추가할 수 있어요. 가사는 실제 곡 싱크 가사를 자동으로 불러와요. 목표음은 간이 채보예요. 실제 멜로디와 음·박자가 조금 다를 수 있어요. 싱크가 어긋나면 위 싱크 버튼으로 맞춰보세요.<br>
+  <b>금영 반주예요.</b> 위 검색으로 다른 노래도 추가할 수 있어요. 가사는 실제 곡 싱크 가사를 자동으로 불러와요. 목표음은 간이 채보예요. 실제 멜로디와 음·박자가 조금 다를 수 있어요. 금영 반주 앞 무음 구간은 곡마다 재서 자동 보정했어요. 그래도 어긋나면 싱크 버튼으로 0.05초씩 맞추세요(곡마다 저장돼요).<br>
   이어폰을 끼고 부르면 반주가 마이크에 섞이지 않아 채점이 정확해져요. <b>운전 중에는 조작하지 마세요.</b><br>
   마이크 소리는 이 기기 안에서만 분석해요. 원음은 녹음·전송하지 않고, 점수·음정 검출률 같은 진단 수치만 이 기기에 저장해요.
 </p>
@@ -455,7 +456,7 @@
       <li>곡 카드를 눌러 고르고 <b>시작하기</b>를 누르면 금영 반주와 실제 싱크 가사가 나와요. 일시정지·처음부터·결과 보기를 쓸 수 있어요.</li>
       <li>피아노롤에서 <b>민트 막대</b>가 목표음이고 막대마다 가사 음절이 붙어요. 간주·인트로처럼 가사 없는 구간은 막대가 비어요. 내 음정선은 목표음에 맞으면 초록, 가까우면 노랑, 멀면 핑크예요. '내 음' 아래 신뢰도가 높을수록 음정 판단이 확실해요.</li>
       <li>이어폰을 끼면 반주가 마이크에 섞이지 않아 채점이 정확해요. <b>운전 중에는 조작하지 마세요.</b></li>
-      <li>목표음은 간이 채보예요. 실제 멜로디와 음·박자가 조금 다를 수 있고, 추가곡은 간이 패턴이라 더 다를 수 있어요. 싱크가 어긋나면 '목표음 싱크'로 맞춰보세요.</li>
+      <li>목표음은 간이 채보예요. 실제 멜로디와 음·박자가 조금 다를 수 있고, 추가곡은 간이 패턴이라 더 다를 수 있어요. 금영 반주 앞 무음 구간은 곡마다 자동 보정되고, '가사·음정 싱크'로 0.05초씩 미세조절할 수 있어요(곡마다 저장).</li>
     </ul>
     <h3>입력 모드</h3>
     <ul>
@@ -508,7 +509,7 @@
 /* ============ 곡 데이터 (목표음은 간이 채보) ============ */
 /* 프레이즈: [시작박, 길이박, MIDI, 가사] 4마디=16박 */
 var SONGS=[
- {id:"sunset",title:"붉은노을",artist:"빅뱅 (BIGBANG)",videoId:"ZW_XLvZk7K4",ky:"KY.83886",lyricArtist:"BIGBANG",lyricTrack:"Sunset Glow",
+ {id:"sunset",syncShift:1.95,title:"붉은노을",artist:"빅뱅 (BIGBANG)",videoId:"ZW_XLvZk7K4",ky:"KY.83886",lyricArtist:"BIGBANG",lyricTrack:"Sunset Glow",
   duration:209,bpm:128,key:"E♭",lang:"K-POP",source:"ky",durationKnown:true,bpmKnown:true,offset:7.0,joiner:" ",
   chords:[[63,67,70],[62,67,70],[60,63,67],[56,60,63],[58,62,65],[63,67,70]],
   phrases:{
@@ -517,7 +518,7 @@ var SONGS=[
    chorus:[[0,1,70,"난"],[1,1,72,"너를"],[2,1,74,"사"],[3,1,75,"랑"],[4,2,74,"해"],[6,1,72,"이"],[7,1,70,"세"],[8,1,68,"상"],[9,1,70,"은"],[10,1,72,"너"],[11,1,70,"뿐"],[12,3,68,"이"],[15,1,67,"야"]],
    chorus2:[[0,1,75,"소"],[1,1,74,"리"],[2,1,72,"쳐"],[3,1,70,"부"],[4,2,72,"르"],[6,1,74,"지"],[7,1,75,"만"],[8,1,74,"대"],[9,1,72,"답"],[10,1,70,"없"],[11,1,68,"는"],[12,3,70,"노을"],[15,1,68,"만"]]}
  },
- {id:"walking",title:"Walking with you",artist:"Novelbright",videoId:"Rfff0JJGIT4",ky:"KY.44686",lyricArtist:"Novelbright",lyricTrack:"Walking with you",
+ {id:"walking",syncShift:1.30,title:"Walking with you",artist:"Novelbright",videoId:"Rfff0JJGIT4",ky:"KY.44686",lyricArtist:"Novelbright",lyricTrack:"Walking with you",
   duration:227,bpm:172,key:"Em",lang:"J-POP",source:"ky",durationKnown:true,bpmKnown:true,offset:3.5,joiner:"",
   chords:[[52,55,59],[48,52,55],[50,54,57],[55,59,62]],
   phrases:{
@@ -526,7 +527,7 @@ var SONGS=[
    chorus:[[0,1,71,"鏡"],[1,1,72,"に"],[2,1,74,"映る"],[3,1,76,"自分"],[4,2,74,"が"],[6,1,72,"徐々"],[7,1,71,"に"],[8,1,69,"魔法"],[9,1,71,"が"],[10,1,74,"かかっ"],[12,2,76,"たよう"],[14,2,74,"に"]],
    chorus2:[[0,1,71,"歩"],[1,1,74,"き"],[2,1,76,"出"],[3,1,78,"そう"],[4,2,76,"明"],[6,1,74,"日"],[7,1,72,"へ"],[8,1,71,"と"],[9,1,69,"一"],[10,1,71,"緒"],[12,2,74,"に"],[14,2,71,"行こう"]]}
  },
- {id:"drowning",title:"Drowning",artist:"WOODZ (우즈)",videoId:"qD6_cq5hGU0",ky:"KY.80979",lyricArtist:"WOODZ",lyricTrack:"Drowning",
+ {id:"drowning",syncShift:2.00,title:"Drowning",artist:"WOODZ (우즈)",videoId:"qD6_cq5hGU0",ky:"KY.80979",lyricArtist:"WOODZ",lyricTrack:"Drowning",
   duration:248,bpm:111,key:"A♭",lang:"K-POP",source:"ky",durationKnown:true,bpmKnown:true,offset:9.0,joiner:" ",
   chords:[[56,60,63],[60,63,67],[53,56,60],[51,55,58],[49,53,56],[49,52,56]],
   phrases:{
@@ -535,28 +536,28 @@ var SONGS=[
    chorus:[[0,1,70,"Oh"],[1,1,72,"I'm"],[2,3,75,"drown-"],[5,1,73,"ing"],[6,1,72,"it's"],[7,1,70,"rain-"],[8,2,68,"ing"],[10,1,70,"all"],[11,1,68,"day"],[12,1,65,"I"],[13,1,68,"can't"],[14,2,63,"breathe"]],
    chorus2:[[0,1,70,"Oh"],[1,1,72,"I'm"],[2,3,75,"fall-"],[5,1,73,"ing"],[6,1,72,"it's"],[7,1,70,"pour-"],[8,2,68,"ing"],[10,1,70,"all"],[11,1,72,"night"],[12,1,70,"hold"],[13,1,68,"me"],[14,2,63,"tight"]]}
  } ,
- {id:"samurai",title:"サムライハート",artist:"SPYAIR",videoId:"9yAm7mBjGv8",ky:"KY.43372",lyricArtist:"SPYAIR",lyricTrack:"サムライハート",
+ {id:"samurai",syncShift:1.55,title:"サムライハート",artist:"SPYAIR",videoId:"9yAm7mBjGv8",ky:"KY.43372",lyricArtist:"SPYAIR",lyricTrack:"サムライハート",
   duration:196,bpm:182,key:"키 미상",lang:"J-POP",source:"ky",durationKnown:true,bpmKnown:false,offset:6.0,joiner:"",
   chords:[[60,64,67],[57,60,64],[53,57,60],[55,59,62]],generic:true,phrases:genericPhrases(4)},
- {id:"orange",title:"オレンジ",artist:"SPYAIR",videoId:"gIQDytjGeOo",ky:"KY.75928",lyricArtist:"SPYAIR",lyricTrack:"オレンジ",
+ {id:"orange",syncShift:1.95,title:"オレンジ",artist:"SPYAIR",videoId:"gIQDytjGeOo",ky:"KY.75928",lyricArtist:"SPYAIR",lyricTrack:"オレンジ",
   duration:235,bpm:172,key:"키 미상",lang:"J-POP",source:"ky",durationKnown:true,bpmKnown:false,offset:6.0,joiner:"",
   chords:[[62,66,69],[59,62,66],[55,59,62],[57,61,64]],generic:true,phrases:genericPhrases(2)},
- {id:"shukumei",title:"宿命",artist:"Official髭男dism (히게단)",videoId:"3vW9w8tJKHc",ky:"KY.44442",lyricArtist:"Official髭男dism",lyricTrack:"宿命",
+ {id:"shukumei",syncShift:3.30,title:"宿命",artist:"Official髭男dism (히게단)",videoId:"3vW9w8tJKHc",ky:"KY.44442",lyricArtist:"Official髭男dism",lyricTrack:"宿命",
   duration:281,bpm:92,key:"F",lang:"J-POP",source:"ky",durationKnown:true,bpmKnown:false,offset:6.0,joiner:"",
   chords:[[53,57,60],[58,62,65],[60,64,67],[53,57,60]],generic:true,phrases:genericPhrases(5)},
- {id:"pretender",title:"Pretender",artist:"Official髭男dism (히게단)",videoId:"AWoiW4c0frE",ky:"KY.44438",lyricArtist:"Official髭男dism",lyricTrack:"Pretender",
+ {id:"pretender",syncShift:1.65,title:"Pretender",artist:"Official髭男dism (히게단)",videoId:"AWoiW4c0frE",ky:"KY.44438",lyricArtist:"Official髭男dism",lyricTrack:"Pretender",
   duration:325,bpm:92,key:"키 미상",lang:"J-POP",source:"ky",durationKnown:true,bpmKnown:false,offset:6.0,joiner:"",
   chords:[[58,62,65],[55,58,62],[51,55,58],[53,57,60]],generic:true,phrases:genericPhrases(3)},
- {id:"chiisana",title:"小さな恋のうた",artist:"MONGOL800",videoId:"6HC5QfJBd7E",ky:"KY.41422",lyricArtist:"MONGOL800",lyricTrack:"小さな恋のうた",
+ {id:"chiisana",syncShift:6.90,title:"小さな恋のうた",artist:"MONGOL800",videoId:"6HC5QfJBd7E",ky:"KY.41422",lyricArtist:"MONGOL800",lyricTrack:"小さな恋のうた",
   duration:235,bpm:140,key:"키 미상",lang:"J-POP",source:"ky",durationKnown:true,bpmKnown:false,offset:6.0,joiner:"",
   chords:[[60,64,67],[57,60,64],[53,57,60],[55,59,62]],generic:true,phrases:genericPhrases(0)},
- {id:"haruharu",title:"하루하루",artist:"빅뱅 (BIGBANG)",videoId:"IwWP3nTArwk",ky:"KY.83751",lyricArtist:"BIGBANG",lyricTrack:"하루하루",
+ {id:"haruharu",syncShift:4.50,title:"하루하루",artist:"빅뱅 (BIGBANG)",videoId:"IwWP3nTArwk",ky:"KY.83751",lyricArtist:"BIGBANG",lyricTrack:"하루하루",
   duration:260,bpm:120,key:"키 미상",lang:"K-POP",source:"ky",durationKnown:true,bpmKnown:false,offset:6.0,joiner:" ",
   chords:[[57,60,64],[53,57,60],[60,64,67],[55,59,62]],generic:true,phrases:genericPhrases(-2)},
- {id:"cheonnyeon",title:"천년의 사랑",artist:"박완규",videoId:"lyxQXNW_znI",ky:"KY.6048",lyricArtist:"박완규",lyricTrack:"천년의 사랑",
+ {id:"cheonnyeon",syncShift:2.35,title:"천년의 사랑",artist:"박완규",videoId:"lyxQXNW_znI",ky:"KY.6048",lyricArtist:"박완규",lyricTrack:"천년의 사랑",
   duration:267,bpm:72,key:"키 미상",lang:"K-POP",source:"ky",durationKnown:true,bpmKnown:false,offset:6.0,joiner:" ",
   chords:[[60,64,67],[57,60,64],[53,57,60],[55,59,62]],generic:true,phrases:genericPhrases(0)},
- {id:"sarangbabo",title:"사랑의 바보",artist:"더 넛츠 (The Nuts)",videoId:"o9qivajgsHc",ky:"KY.64438",lyricArtist:"The Nuts",lyricTrack:"사랑의 바보",
+ {id:"sarangbabo",syncShift:2.55,title:"사랑의 바보",artist:"더 넛츠 (The Nuts)",videoId:"o9qivajgsHc",ky:"KY.64438",lyricArtist:"The Nuts",lyricTrack:"사랑의 바보",
   duration:263,bpm:78,key:"키 미상",lang:"K-POP",source:"ky",durationKnown:true,bpmKnown:false,offset:6.0,joiner:" ",
   chords:[[62,66,69],[59,62,66],[55,59,62],[57,61,64]],generic:true,phrases:genericPhrases(2)}
 
@@ -614,6 +615,8 @@ function makeAddedSong(d){
     durationKnown:d.durationKnown!==undefined?!!d.durationKnown:!!d.duration,
     bpm:Math.max(40,Math.min(240,d.bpm||120)),bpmKnown:!!d.bpmKnown,
     key:d.key||"키 미상",offset:(typeof d.offset==="number"?d.offset:6.0),
+    syncShift:(typeof d.syncShift==="number"?d.syncShift:((d.source==="preset"||d.source==="mr")?0:2.0)),
+    syncAuto:d.syncAuto!==undefined?!!d.syncAuto:(typeof d.syncShift!=="number"&&d.source!=="preset"&&d.source!=="mr"),
     joiner:d.joiner!==undefined?d.joiner:" ",
     chords:validChords(d.chords)?d.chords:[[60,64,67],[57,60,64],[53,57,60],[55,59,62]],
     phrases:validPhrases(d.phrases)?fillPhrases(d.phrases):genericPhrases(d.phraseShift||0)};
@@ -623,7 +626,7 @@ function serializeSong(sg){
     source:sg.source,mrId:sg.mrId,lyricArtist:sg.lyricArtist,lyricTrack:sg.lyricTrack,
     searchQuery:sg.searchQuery,lang:sg.lang,firstLyric:sg.firstLyric,
     duration:sg.duration,durationKnown:sg.durationKnown,bpm:sg.bpm,bpmKnown:sg.bpmKnown,
-    key:sg.key,offset:sg.offset,joiner:sg.joiner,chords:sg.chords,phrases:sg.phrases};
+    key:sg.key,offset:sg.offset,syncShift:sg.syncShift,syncAuto:sg.syncAuto,joiner:sg.joiner,chords:sg.chords,phrases:sg.phrases};
 }
 /* IndexedDB: 추가곡 + MR 파일 저장 */
 var idbPromise=null,mrBlobs={},mrObjectUrl=null,deletedIds={};
@@ -703,7 +706,15 @@ var mode="real";               /* real | builtin */
 var modeBeforePreset=null;
 var playing=false, finished=false;
 var builtinStartCtx=0, builtinStartSong=0, pausedAt=0;
-var syncOffset=0;
+var syncOffset=0; /* 사용자 곡별 미세조절(초), localStorage 저장 */
+var SYNC_KEY="caraoke2-sync-v1";
+var syncAdjMap={};try{syncAdjMap=JSON.parse(localStorage.getItem(SYNC_KEY)||"{}");if(!syncAdjMap||typeof syncAdjMap!=="object")syncAdjMap={};}catch(e){syncAdjMap={};}
+function baseSyncShift(){return (typeof song.syncShift==="number")?song.syncShift:0;}
+function totalSyncShift(){return (mode==="real"?baseSyncShift():0)+syncOffset;}
+/* 단일 시계: 반주 currentTime에서 곡별 보정을 뺀 값이 가사·음정막대·채점·가이드 공통 시간 */
+function effTime(rawT){return rawT-totalSyncShift();}
+function loadSyncAdj(){syncOffset=(typeof syncAdjMap[song.id]==="number")?syncAdjMap[song.id]:0;}
+function saveSyncAdj(){syncAdjMap[song.id]=syncOffset;try{localStorage.setItem(SYNC_KEY,JSON.stringify(syncAdjMap));}catch(e){}}
 var micStream=null, micOn=false, analyser=null, micBuf=null;
 var audioCtx=null, builtinGain=null, guideOsc=null, guideGain=null;
 var myMidi=null, myHz=0, myRms=0, lastVoicedAt=0, medianBuf=[];
@@ -736,7 +747,7 @@ var accAudio=$("accAudio");
 
 /* ============ 타임라인 생성 ============ */
 function buildTimeline(){
-  timeline=[];phrasesTL=[];
+  timeline=[];phrasesTL=[];baseTimeline=null;
   var spb=60/song.bpm, phraseDur=16*spb, order=["verse","verse2","chorus","chorus2"];
   var t=song.offset, idx=0;
   while(t+phraseDur<=song.duration+0.01){
@@ -787,12 +798,41 @@ function prepareLyricLines(){
   });
 }
 /* 목표음은 가사 있는 구간에만: 간주·인트로는 비우고, 막대에 실제 가사 음절을 붙임 */
+var baseTimeline=null;
+function rebuildTimelineFromLyrics(){
+  /* 음정 막대 타이밍을 가사 줄·음절에 직접 고정: 막대와 가사가 같은 시계로 움직임.
+     음높이는 기존 간이 채보 패턴을 그 시점에서 샘플링(높이는 여전히 근사). */
+  if(!baseTimeline)baseTimeline=timeline.slice();
+  prepareLyricLines();
+  var notes=[];
+  syncedLyrics.forEach(function(line,li){
+    var dur=Math.max(0.3,line.end-line.t), units=line.units, unitDur=dur/units.length;
+    units.forEach(function(u,ui){
+      var start=line.t+ui*unitDur, mid=start+unitDur/2, midi=64;
+      for(var i=0;i<baseTimeline.length;i++){
+        var b=baseTimeline[i];
+        if(mid>=b.start&&mid<b.start+b.dur){midi=b.midi;break;}
+        if(b.start>mid){midi=b.midi;break;}
+      }
+      notes.push({start:start,dur:Math.max(0.12,unitDur*0.92),midi:midi,syl:u.syl,origSyl:u.syl,
+        active:true,showSyl:true,phrase:li,earned:0,possible:0,sung:0,judged:false,judgment:null,hitFlash:false});
+    });
+  });
+  if(notes.length){
+    timeline=notes;
+    var midis=timeline.map(function(n){return n.midi;});
+    baseMinMidi=Math.min.apply(null,midis)-2;baseMaxMidi=Math.max.apply(null,midis)+2;
+    applyKeyRange();
+  }
+}
 function applyLyricMask(){
   if(!timeline.length)return;
   if(!syncedLyrics.length||lyricSongId!==song.id){
+    if(baseTimeline&&timeline!==baseTimeline){timeline=baseTimeline;}
     timeline.forEach(function(n){n.active=true;n.syl=n.origSyl;n.showSyl=true;});
     return;
   }
+  if(!playing){rebuildTimelineFromLyrics();return;}
   prepareLyricLines();
   var prevKey="";
   timeline.forEach(function(n){
@@ -1092,19 +1132,50 @@ function updateKeyNotice(){
   else
     el.textContent="실제 반주 오디오(금영·유튜브·내 MR)는 키가 바뀌지 않아요. 키 조절은 목표음·가이드·채점 기준만 이동하므로, 옮기면 반주와 어긋날 수 있어요.";
 }
+/* 추가곡 자동 보정: 반주 오디오를 받아 첫 소리(앞 무음/타이틀 구간)를 재서 싱크 보정값으로 사용 */
+var headDetectToken=0;
+function autoDetectHead(s){
+  if(!s||!s.syncAuto||!s.videoId||s.source==="preset"||s.source==="mr")return;
+  var token=++headDetectToken;
+  fetch(proxyUrl(s.videoId)).then(function(r){if(!r.ok)throw 0;return r.arrayBuffer();})
+  .then(function(buf){
+    ensureCtx();
+    return audioCtx.decodeAudioData(buf);
+  }).then(function(audio){
+    if(token!==headDetectToken||song!==s)return;
+    var ch=audio.getChannelData(0),sr=audio.sampleRate,hop=Math.floor(sr*0.01),head=null;
+    for(var i=0;i+20<Math.floor(ch.length/hop);i++){
+      var vals=[];
+      for(var k=0;k<20;k++){
+        var sum=0,base=(i+k)*hop;
+        for(var j=0;j<hop;j+=4){var v=ch[base+j]||0;sum+=v*v;}
+        vals.push(20*Math.log10(Math.sqrt(sum/(hop/4))+1e-12));
+      }
+      vals.sort(function(a,b){return a-b;});
+      if(vals[10]>-45){head=i*0.01;break;}
+    }
+    if(head!==null&&head>=0&&head<15){
+      s.syncShift=Math.round(head*20)/20;s.syncAuto=false;
+      if(s.added)saveAddedSongs();
+      updSync();
+      setLoadStatus("반주 앞 무음 "+s.syncShift.toFixed(2)+"초를 재서 가사·음정 싱크를 자동 보정했어요.");
+    }
+  }).catch(function(){/* 실패하면 기본 보정값 유지 */});
+}
 function selectSong(s){
-  stopPlayback();song=s;pausedAt=0;finished=false;
+  stopPlayback();song=s;pausedAt=0;finished=false;loadSyncAdj();updSync();
   buildTimeline();resetScore();renderSongCards();hideBanner();fetchLyrics();
   var gv=$("guideVol");
   gv.value=((s.added||s.generic)&&s.source!=="preset")?0:18;$("guideVolV").textContent=gv.value+"%";
   if(isBuiltinOnly(s)){if(mode==="real")modeBeforePreset="real";mode="builtin";}
   else if(modeBeforePreset){mode=modeBeforePreset;modeBeforePreset=null;}
-  updateModeBtn();
+  updateModeBtn();updSync();
   if(s.added&&s.source==="preset")showBanner("코드 프리셋 연습곡이에요. 내장 반주로 연주하고, 목표음은 간이 패턴이에요.",true);
   else if(s.added||s.generic)showBanner("반주와 가사는 자동으로 불러왔고, 목표음은 간이 패턴이라 실제 멜로디와 다를 수 있어요. 가이드 멜로디는 꺼뒀어요.",true);
   else if(false)showBanner("추가곡이에요. 반주와 가사는 자동으로 불러왔고, 목표음은 간이 패턴이라 실제 멜로디와 다를 수 있어요. 가이드 멜로디는 꺼뒀어요.",true);
   $("resultModal").className="modal";
   if(mode==="real"||isBuiltinOnly(s))loadRealAudio();else setLoadStatus("내장 반주 모드예요.");
+  autoDetectHead(s);
   updateStartBtn();
 }
 
@@ -1424,7 +1495,7 @@ function detectPitch(){
 }
 function voicedNow(){
   if(inputMode==="keyboard")return keyboardMidi!==null;
-  if(inputMode==="demo")return playing&&myMidi!==null&&currentNoteAt(songTime()+syncOffset)!==null;
+  if(inputMode==="demo")return playing&&myMidi!==null&&currentNoteAt(effTime(songTime()))!==null;
   return micOn&&myMidi!==null&&(performance.now()-lastVoicedAt<360);
 }
 function updateVirtualPitch(t){
@@ -1558,8 +1629,8 @@ function buildDiagReport(total,acc,sungRatio){
     else if(detRate<55){sugg.push("음정 검출률이 낮아요. 마이크를 입에 가깝게, 반주 소리가 마이크에 섞이지 않게 이어폰을 써보세요.");}
   }
   if(syncEst&&Math.abs(syncEst.bestDeltaSec)>=0.2&&syncEst.improvementCents>=25){
-    var newSync=Math.max(-2,Math.min(2,Math.round((syncOffset+syncEst.bestDeltaSec)*10)/10));
-    sugg.push("싱크가 약 "+Math.abs(syncEst.bestDeltaSec).toFixed(1)+"초 어긋난 것으로 추정돼요. 목표음 싱크를 "+(newSync>0?"+":"")+newSync.toFixed(1)+"초로 바꿔보세요. (목표음이 간이 채보라 추정치예요)");
+    var newSync=Math.max(-5,Math.min(5,Math.round((syncOffset-syncEst.bestDeltaSec)*20)/20));
+    sugg.push("싱크가 약 "+Math.abs(syncEst.bestDeltaSec).toFixed(2)+"초 어긋난 것으로 추정돼요. 내 미세조절을 "+(newSync>0?"+":"")+newSync.toFixed(2)+"초로 바꿔보세요. (목표음이 간이 채보라 추정치예요)");
     apply.sync=newSync;
   }
   if(d.centsCount>50){
@@ -1572,7 +1643,7 @@ function buildDiagReport(total,acc,sungRatio){
   return {version:1,startedAt:d.startedAt,finishedAt:new Date().toISOString(),
     song:{id:song.id,title:song.title,artist:song.artist,ky:song.ky||null},
     inputMode:inputMode,mode:mode,
-    settings:{micSens:+$("micSens").value,syncOffset:syncOffset,keyShift:keyShift,
+    settings:{micSens:+$("micSens").value,syncOffset:syncOffset,baseSyncShift:baseSyncShift(),totalSyncShift:totalSyncShift(),keyShift:keyShift,
       octaveIgnore:$("octaveIgnore").checked},
     score:{total:total,accuracy:acc,sungRatio:sungRatio,maxCombo:score.maxCombo,
       hitNotes:score.hitNotes,judgedNotes:score.judgedNotes,counts:score.counts},
@@ -1611,7 +1682,7 @@ function renderDiag(report){
   if(hasApply){
     var parts=[];
     if(diagSuggestion.sens!==undefined)parts.push("감도 "+diagSuggestion.sens);
-    if(diagSuggestion.sync!==undefined)parts.push("싱크 "+diagSuggestion.sync.toFixed(1)+"초");
+    if(diagSuggestion.sync!==undefined)parts.push("싱크 조절 "+diagSuggestion.sync.toFixed(2)+"초");
     $("applyDiagBtn").textContent="제안 적용하기 ("+parts.join(" · ")+")";
   }
 }
@@ -1644,7 +1715,7 @@ $("applyDiagBtn").onclick=function(){
     $("micSens").value=diagSuggestion.sens;
     $("micSens").dispatchEvent(new Event("input"));
   }
-  if(diagSuggestion.sync!==undefined){syncOffset=diagSuggestion.sync;updSync();}
+  if(diagSuggestion.sync!==undefined){syncOffset=diagSuggestion.sync;saveSyncAdj();updSync();}
   $("applyDiagBtn").style.display="none";
   showBanner("제안을 적용했어요. 다시 불러서 비교해보세요.",true);
 };
@@ -1731,7 +1802,7 @@ $("modeBtn").onclick=function(){
   if(isBuiltinOnly(song)){showBanner("이 곡은 내장 반주 전용이에요.",true);return;}
   var t=songTime(),wasPlaying=playing;
   if(mode==="real"){
-    mode="builtin";accAudio.pause();updateModeBtn();
+    mode="builtin";accAudio.pause();updateModeBtn();updSync();
     setLoadStatus("내장 반주 모드예요.");
     showBanner("내장 반주(합성 밴드)로 바꿨어요.",true);
     if(wasPlaying)startBuiltin(t);else pausedAt=t;
@@ -1774,9 +1845,16 @@ function setKeyShift(v){
 }
 $("keyMinus").onclick=function(){setKeyShift(keyShift-1);};
 $("keyPlus").onclick=function(){setKeyShift(keyShift+1);};
-$("syncMinus").onclick=function(){syncOffset=Math.max(-2,Math.round((syncOffset-0.1)*10)/10);updSync();};
-$("syncPlus").onclick=function(){syncOffset=Math.min(2,Math.round((syncOffset+0.1)*10)/10);updSync();};
-function updSync(){$("syncV").textContent=(syncOffset>0?"+":"")+syncOffset.toFixed(1)+"초";}
+$("syncMinus").onclick=function(){syncOffset=Math.max(-5,Math.round((syncOffset-0.05)*20)/20);saveSyncAdj();updSync();};
+$("syncPlus").onclick=function(){syncOffset=Math.min(5,Math.round((syncOffset+0.05)*20)/20);saveSyncAdj();updSync();};
+$("syncReset").onclick=function(){syncOffset=0;saveSyncAdj();updSync();};
+function updSync(){
+  var tot=totalSyncShift();
+  $("syncV").textContent=(tot>0?"+":"")+tot.toFixed(2)+"초";
+  var n=$("syncNotice");
+  if(n)n.textContent="금영 반주 앞 무음·타이틀 구간 "+baseSyncShift().toFixed(2)+"초를 빼고 가사·음정 막대를 반주 소리에 맞춰요."+
+    (syncOffset?" 내 미세조절 "+(syncOffset>0?"+":"")+syncOffset.toFixed(2)+"초 (이 곡에 저장됨).":" 어긋나면 0.05초씩 조절하세요. 곡마다 저장돼요.");
+}
 
 /* ============ 채점 ============ */
 function centsDiff(myMidiFloat,targetMidi){
@@ -1998,7 +2076,7 @@ function loop(now){
   detectPitch();
   var rawT=songTime();
   if(mode==="builtin"&&playing&&rawT>=song.duration){finishSong(true);}
-  var t=rawT+syncOffset;
+  var t=effTime(rawT);
   updateVirtualPitch(t);
   scoreFrame(t,dt);
   diagSample(t,dt);
@@ -2008,7 +2086,7 @@ function loop(now){
       c:tn?centsDiff(myMidi,effMidi(tn)):null});
     while(trail.length&&trail[0].t<t-4)trail.shift();
   }
-  var dispT=(!playing&&pausedAt<0.2&&!finished)?song.offset-1.2:t;
+  var dispT=(!playing&&pausedAt<0.2&&!finished)?Math.max(0,(syncedLyrics.length?syncedLyrics[0].t:song.offset)-1.2):t;
   drawRoll(dispT);
   updateLyrics(t);
   /* 가이드 멜로디 */
@@ -2587,7 +2665,7 @@ $("helpModal").addEventListener("click",function(e){
 });
 
 /* ============ 초기화 ============ */
-buildTimeline();resetScore();renderSongCards();updateModeBtn();updSync();fetchLyrics();
+loadSyncAdj();buildTimeline();resetScore();renderSongCards();updateModeBtn();updSync();fetchLyrics();autoDetectHead(song);
 buildKeyboard();setInputMode("mic");setKeyShift(0);loadIdbSongs();
 resizeCanvas();
 loadRealAudio();
