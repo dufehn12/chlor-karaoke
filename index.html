@@ -648,7 +648,7 @@ var syncOffset=0;
 var micStream=null, micOn=false, analyser=null, micBuf=null;
 var audioCtx=null, builtinGain=null, guideOsc=null, guideGain=null;
 var myMidi=null, myHz=0, myRms=0, lastVoicedAt=0, medianBuf=[];
-var myConfidence=0, stableMidi=null, pendingMidi=null, pendingCount=0;
+var myConfidence=0, stableMidi=null, pendingMidi=null, pendingCount=0, prevPitchConf=0;
 var trail=[];
 var score={earned:0,possible:0,sung:0,combo:0,maxCombo:0,hitNotes:0,judgedNotes:0,counts:{PERFECT:0,GREAT:0,GOOD:0,MISS:0}};
 var lastFrameT=performance.now(), judgeTimer=null, loadToken=0, loadTimer=null, realReady=false;
@@ -1155,7 +1155,7 @@ function detectPitch(){
   for(i=0;i<micBuf.length;i++){micBuf[i]-=mean;rms+=micBuf[i]*micBuf[i];} /* DC 오프셋 제거 */
   rms=Math.sqrt(rms/micBuf.length);myRms=rms;
   /* 자동 게인: 조용하면 빠르게 키우고(최대 4배 추가), 너무 크면 줄임 */
-  if(rms>0.0008&&rms<0.035&&autoGainFactor<4){autoGainFactor=Math.min(4,autoGainFactor*1.06);applyMicGain();}
+  if(rms>0.0008&&rms<0.035&&autoGainFactor<4){autoGainFactor=Math.min(4,autoGainFactor*1.18);applyMicGain();}
   else if(rms>0.28&&autoGainFactor>0.6){autoGainFactor=Math.max(0.6,autoGainFactor*0.92);applyMicGain();}
   var nowMs=performance.now();
   if(nowMs-lastGainUiAt>700){lastGainUiAt=nowMs;
@@ -1169,15 +1169,30 @@ function detectPitch(){
   var buf=micBuf.subarray(micBuf.length-winLen);
   var size=buf.length;
   var minLag=Math.floor(sr/1000),maxLag=Math.min(size-2,Math.floor(sr/60));
-  /* MPM(McLeod Pitch Method): NSDF = 2·자기상관/(왼쪽에너지+오른쪽에너지) */
-  var prefix=new Float64Array(size+1);
-  for(i=0;i<size;i++)prefix[i+1]=prefix[i]+buf[i]*buf[i];
-  var nsdf=new Float32Array(maxLag+2);
+  /* MPM NSDF + YIN CMNDF 하이브리드.
+     최근 샘플에 가중치를 줘 음 전환 직후 지연을 줄이고,
+     같은 가중 자기상관에서 YIN 차이함수 d(lag)=에너지-2·자기상관을 함께 구한다. */
+  var wgt=new Float64Array(size);
+  for(i=0;i<size;i++){var u=i/size;wgt[i]=0.55+0.45*u*u;}
+  var nsdf=new Float32Array(maxLag+2),diff=new Float64Array(maxLag+2);
   for(var lag=minLag;lag<=maxLag;lag++){
-    var prod=0,n=size-lag;
-    for(i=0;i<n;i++)prod+=buf[i]*buf[i+lag];
-    var denom=prefix[n]+(prefix[size]-prefix[lag]);
+    var prod=0,denom=0,n=size-lag;
+    for(i=0;i<n;i++){prod+=wgt[i]*buf[i]*buf[i+lag];denom+=wgt[i]*(buf[i]*buf[i]+buf[i+lag]*buf[i+lag]);}
     nsdf[lag]=denom>0?2*prod/denom:0;
+    diff[lag]=Math.max(0,denom-2*prod);
+  }
+  /* YIN CMNDF: d'(lag)=d(lag)·lag/Σ_{j=1..lag} d(j) */
+  var cmndf=new Float64Array(maxLag+2);cmndf[0]=1;
+  var runSum=0;
+  for(lag=1;lag<=maxLag;lag++){
+    var dval;
+    if(lag<minLag){
+      var p2=0,dn2=0,n2=size-lag;
+      for(i=0;i<n2;i++){p2+=wgt[i]*buf[i]*buf[i+lag];dn2+=wgt[i]*(buf[i]*buf[i]+buf[i+lag]*buf[i+lag]);}
+      dval=Math.max(0,dn2-2*p2);
+    }else dval=diff[lag];
+    runSum+=dval;
+    cmndf[lag]=runSum>0?dval*lag/runSum:1;
   }
   /* 양의 구간마다 최고 피크(key maxima)를 모으고, 최고점의 85% 이상인 첫 피크 선택
      (가장 높은 피크만 고르면 옥타브 아래로, 너무 이른 피크는 옥타브 위로 틀림) */
@@ -1192,9 +1207,44 @@ function detectPitch(){
   }
   var clarityGate=Math.max(0.45,0.62-sens/200*0.17);
   if(!peaks.length||highest<clarityGate){myConfidence*=0.7;return;}
-  var chosen=peaks[peaks.length-1];
-  for(i=0;i<peaks.length;i++){if(nsdf[peaks[i]]>=0.85*highest){chosen=peaks[i];break;}}
-  var clarity=nsdf[chosen];
+  /* YIN 절대 임계값: CMNDF<0.10인 첫 lag에서 국소 최소까지 내려간 후보 */
+  var yinLag=-1;
+  for(var yl=minLag;yl<=maxLag;yl++){
+    if(cmndf[yl]<0.10){yinLag=yl;while(yinLag+1<=maxLag&&cmndf[yinLag+1]<cmndf[yinLag])yinLag++;break;}
+  }
+  var nowP0=performance.now();
+  var hasPrev=stableMidi!==null&&nowP0-lastVoicedAt<500;
+  /* 후보 채점: MPM clarity + YIN 품질 + 연속성 - 옥타브/서브하모닉 페널티.
+     연속성·옥타브 페널티는 동점 해소 수준으로 작게 둬 진짜 옥타브 점프를 막지 않는다. */
+  var candLags=peaks.slice();
+  if(yinLag>0&&!candLags.some(function(p){return Math.abs(p-yinLag)<=2;}))candLags.push(yinLag);
+  var chosen=-1,bestScore=-1e9,clarity=0,bestCmndf=1;
+  for(var ci=0;ci<candLags.length;ci++){
+    var p=candLags[ci],cl=nsdf[p];
+    if(cl<0.35)continue;
+    var cm=cmndf[p];
+    var midiC=69+12*Math.log2((sr/p)/440);
+    var candScore=cl*0.65+(1-Math.min(1,cm))*0.35;
+    if(p===yinLag)candScore+=0.06;
+    for(var qi=0;qi<peaks.length;qi++){
+      var q=peaks[qi];
+      if(Math.abs(q-p/2)<=2&&nsdf[q]>=cl-0.04)candScore-=0.10; /* 옥타브 아래 오류 의심 */
+      if(Math.abs(q-p*2)<=3&&nsdf[q]>=cl+0.06)candScore-=0.05; /* 옥타브 위 오류 의심 */
+    }
+    if(hasPrev){
+      var distC=Math.abs(midiC-stableMidi);
+      candScore-=Math.min(0.04,distC*0.003); /* 인접 프레임 연속성 */
+      var octDist=Math.abs(distC-12);
+      if(octDist<1.2)candScore-=0.03*(1-octDist/1.2); /* 옥타브 페널티 */
+    }
+    if(candScore>bestScore){bestScore=candScore;chosen=p;clarity=cl;bestCmndf=cm;}
+  }
+  if(chosen<0){myConfidence*=0.7;return;}
+  /* 신뢰도 게이트: MPM clarity와 YIN CMNDF를 합친 신뢰도가 낮으면 버림
+     (직전 프레임이 확실했으면 한 프레임 흔들림으로 보고 통과) */
+  var pitchConf=Math.max(0,Math.min(1,(clarity-0.35)/0.65))*0.6+
+                Math.max(0,Math.min(1,1-bestCmndf/0.35))*0.4;
+  if(pitchConf<0.28&&!(hasPrev&&prevPitchConf>0.7)){myConfidence*=0.7;return;}
   /* 포물선 보간 */
   var shift=0;
   if(chosen>minLag&&chosen<maxLag){
@@ -1221,8 +1271,9 @@ function detectPitch(){
   if(freq<60||freq>1100)return;
   var midiFloat=69+12*Math.log2(freq/440);
   var nowP=performance.now();
-  /* 큰 점프는 연속 2프레임 확인 후 인정 (잡음 튐 억제, 진짜 옥타브 점프는 통과) */
-  if(stableMidi!==null&&nowP-lastVoicedAt<500&&Math.abs(midiFloat-stableMidi)>7&&clarity<0.92){
+  /* 큰 점프는 연속 2프레임 확인 후 인정하되, 신뢰도가 높으면 즉시 인정
+     (빠른 멜로디·진짜 옥타브 점프의 지연 제거) */
+  if(stableMidi!==null&&nowP-lastVoicedAt<500&&Math.abs(midiFloat-stableMidi)>7&&pitchConf<0.85){
     if(pendingMidi!==null&&Math.abs(midiFloat-pendingMidi)<1.5)pendingCount++;
     else{pendingMidi=midiFloat;pendingCount=1;}
     if(pendingCount<2)return;
@@ -1231,12 +1282,13 @@ function detectPitch(){
   /* 지연을 줄인 추적: 중앙값 필터 없이 신뢰도 높을 때 거의 그대로 따라감 */
   if(stableMidi===null||nowP-lastVoicedAt>600||Math.abs(midiFloat-stableMidi)>3)stableMidi=midiFloat;
   else{
-    var alpha=clarity>0.9?0.95:0.75;
+    var alpha=pitchConf>0.8?1.0:0.85;
     stableMidi=stableMidi*(1-alpha)+midiFloat*alpha;
   }
   myMidi=stableMidi;
   myHz=midiFreq(myMidi);
-  myConfidence=Math.max(0,Math.min(1,(clarity-0.5)/0.5));
+  myConfidence=pitchConf;
+  prevPitchConf=pitchConf;
   lastVoicedAt=nowP;
 }
 function voicedNow(){
